@@ -14,3 +14,10 @@ test("an explicit timeout or a missing address is left alone", () => {
   strictEqual(withConnectTimeout("postgresql://u:p@h/db?connect_timeout=30"), "postgresql://u:p@h/db?connect_timeout=30");
   strictEqual(withConnectTimeout(undefined), undefined);
 });
+
+test("the parameter name is what counts, not the text", () => {
+  strictEqual(
+    withConnectTimeout("postgresql://u:p@h/db?application_name=connect_timeout=30"),
+    "postgresql://u:p@h/db?application_name=connect_timeout=30&connect_timeout=15",
+  );
+});

@@ -135,6 +135,7 @@ export async function findByIdWithFullProfile(id: string) {
         },
       },
       user_projects: {
+        where: { projects: { is_archived: false } },
         select: {
           projects: {
             select: {
@@ -763,8 +764,9 @@ export async function updateUserProfile(
 
       // 4. Update Projects (working_on)
       if (data.working_on && Array.isArray(data.working_on)) {
+        // Los vinculos con proyectos archivados no se ven en el formulario: se conservan
         await tx.user_projects.deleteMany({
-          where: { user_id: userIdBigInt },
+          where: { user_id: userIdBigInt, projects: { is_archived: false } },
         });
 
         for (const proj of data.working_on) {

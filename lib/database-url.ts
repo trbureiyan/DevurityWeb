@@ -3,6 +3,6 @@
  * por defecto de Prisma (5 s) se queda corto en ese primer intento.
  */
 export function withConnectTimeout(url: string | undefined): string | undefined {
-  if (!url || url.includes("connect_timeout=")) return url;
+  if (!url || /[?&]connect_timeout=/.test(url)) return url;
   return `${url}${url.includes("?") ? "&" : "?"}connect_timeout=15`;
 }
