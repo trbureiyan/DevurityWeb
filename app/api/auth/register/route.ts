@@ -5,6 +5,7 @@ import { emailUniversity } from "@/lib/regex";
 import { appUrl } from "@/lib/utils/app-url";
 import { existUserByEmail } from "@/repositories/users/users.repositories";
 import { logger } from "@/lib/logger";
+import { consume, getClientIp, mailbox, tooManyAttempts } from "@/lib/rateLimit";
 
 export async function POST(request: Request) {
   let body: { name?: string; lastname?: string; email?: string };
@@ -62,6 +63,13 @@ export async function POST(request: Request) {
         headers: { "Content-Type": "application/json" },
       },
     );
+  }
+
+  // cada registro manda un correo: sin tope se puede agotar la cuota de envío
+  const blockedUntil = await consume(["register-email", mailbox(normalizedEmail)], ["register-ip", getClientIp(request)]);
+  if (blockedUntil) {
+    const { message, headers } = tooManyAttempts(blockedUntil);
+    return new Response(JSON.stringify({ message }), { status: 429, headers });
   }
 
   let alreadyRegistered: boolean;

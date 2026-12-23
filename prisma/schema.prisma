@@ -132,3 +132,12 @@ model updates {
   created_at    DateTime  @default(now())
   updated_at    DateTime  @updatedAt
 }
+
+/// Contadores de intentos con caducidad. La clave es un HMAC: no guarda correos ni IP.
+model rate_limits {
+  key      String   @id
+  count    Int
+  reset_at DateTime @db.Timestamptz(3)
+
+  @@index([reset_at])
+}

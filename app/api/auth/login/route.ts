@@ -4,10 +4,7 @@ import { bcryptAdapter } from "@/lib/bcrypt";
 import { emailUniversity } from "@/lib/regex";
 import { findByEmailWithRole } from "@/repositories/users/users.repositories";
 import { logger } from "@/lib/logger";
-
-const loginAttempts = new Map<string, { count: number; lastAttempt: number }>();
-const MAX_ATTEMPTS = 5;
-const LOCKOUT_TIME = 15 * 60 * 1000;
+import { consume, getClientIp, loginSucceeded, tooManyAttempts, type Counter } from "@/lib/rateLimit";
 
 export async function POST(request: Request) {
   try {
@@ -39,32 +36,19 @@ export async function POST(request: Request) {
       );
     }
 
-    const clientIP = request.headers.get("x-forwarded-for") || "unknown";
-    const now = Date.now();
-    const userAttempts = loginAttempts.get(clientIP);
-
-    if (userAttempts && userAttempts.count >= MAX_ATTEMPTS) {
-      const timeSinceLastAttempt = now - userAttempts.lastAttempt;
-      if (timeSinceLastAttempt < LOCKOUT_TIME) {
-        return new Response(
-          JSON.stringify({
-            error:
-              "Demasiados intentos fallidos. Intenta nuevamente en 15 minutos.",
-          }),
-          {
-            status: 429,
-            headers: { "Content-Type": "application/json" },
-          },
-        );
-      } else {
-        loginAttempts.delete(clientIP);
-      }
+    // se cuenta antes de mirar la contraseña: así las peticiones en paralelo no se cuelan
+    const ip = getClientIp(request);
+    const account: Counter = ["login-account", `${normalizedEmail}|${ip}`];
+    const network: Counter = ["login-ip", ip];
+    const blockedUntil = await consume(account, network);
+    if (blockedUntil) {
+      const { message, headers } = tooManyAttempts(blockedUntil);
+      return new Response(JSON.stringify({ error: message }), { status: 429, headers });
     }
 
     const user = await findByEmailWithRole(normalizedEmail);
 
     if (!user) {
-      updateLoginAttempts(clientIP, now);
       return new Response(
         JSON.stringify({
           error: "Credenciales inválidas",
@@ -81,7 +65,6 @@ export async function POST(request: Request) {
       user.password,
     );
     if (!isPasswordValid) {
-      updateLoginAttempts(clientIP, now);
       return new Response(
         JSON.stringify({
           error: "Credenciales inválidas",
@@ -92,6 +75,8 @@ export async function POST(request: Request) {
         },
       );
     }
+
+    await loginSucceeded(account, network);
 
     // Después de la contraseña: el estado de la cuenta solo se revela a quien la conoce
     if (!user.is_active) {
@@ -105,8 +90,6 @@ export async function POST(request: Request) {
         },
       );
     }
-
-    loginAttempts.delete(clientIP);
 
     const tokenPayload = {
       sub: user.id.toString(),
@@ -162,16 +145,4 @@ export async function POST(request: Request) {
       },
     );
   }
-}
-
-function updateLoginAttempts(clientIP: string, timestamp: number) {
-  const current = loginAttempts.get(clientIP) || { count: 0, lastAttempt: 0 };
-  loginAttempts.set(clientIP, {
-    count: current.count + 1,
-    lastAttempt: timestamp,
-  });
-
-  setTimeout(() => {
-    loginAttempts.delete(clientIP);
-  }, LOCKOUT_TIME + 60000);
 }

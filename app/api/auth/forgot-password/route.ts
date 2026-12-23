@@ -5,6 +5,7 @@ import { sendEmail } from "@/lib/email";
 import { passwordFingerprint } from "@/lib/auth/recovery";
 import { appUrl } from "@/lib/utils/app-url";
 import { logger } from "@/lib/logger";
+import { consume, getClientIp, mailbox, tooManyAttempts } from "@/lib/rateLimit";
 
 export async function POST(req: Request) {
   try {
@@ -13,6 +14,13 @@ export async function POST(req: Request) {
 
     if (!email || typeof email !== "string") {
       return NextResponse.json({ ok: false, message: "Email es requerido" }, { status: 400 });
+    }
+
+    // antes de buscar el correo: el tope no puede delatar si existe
+    const blockedUntil = await consume(["recovery-email", mailbox(email)], ["recovery-ip", getClientIp(req)]);
+    if (blockedUntil) {
+      const { message, headers } = tooManyAttempts(blockedUntil);
+      return NextResponse.json({ ok: false, message }, { status: 429, headers });
     }
 
     const passwordHash = await getPasswordHashByEmail(email);
