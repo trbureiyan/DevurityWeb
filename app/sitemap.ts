@@ -27,34 +27,34 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority,
   }));
 
-  // Rutas dinámicas desde la DB — degradación elegante si la DB no está disponible
-  try {
-    const [projects, updates] = await Promise.all([
-      getProjectsCatalog(),
-      getUpdatesFeed(),
-    ]);
+  // Rutas dinámicas desde la DB: cada consulta se degrada por separado, así
+  // un fallo en una no esconde lo que la otra sí trajo
+  const [projects, updates] = await Promise.allSettled([
+    getProjectsCatalog(),
+    getUpdatesFeed(),
+  ]);
 
-    const projectRoutes: MetadataRoute.Sitemap = projects.map((project) => ({
-      url: `${baseUrl}/projects/${project.id}`,
-      lastModified: new Date(project.updatedAt),
-      changeFrequency: "monthly" as const,
-      priority: 0.6,
+  const rowsOf = <T,>(result: PromiseSettledResult<T[]>, name: string): T[] => {
+    if (result.status === "fulfilled") return result.value;
+    console.error(`[sitemap] ${name} query failed, skipping those routes:`, result.reason);
+    return [];
+  };
+
+  const projectRoutes: MetadataRoute.Sitemap = rowsOf(projects, "projects").map((project) => ({
+    url: `${baseUrl}/projects/${project.id}`,
+    lastModified: new Date(project.updatedAt),
+    changeFrequency: "monthly" as const,
+    priority: 0.6,
+  }));
+
+  const updateRoutes: MetadataRoute.Sitemap = rowsOf(updates, "updates")
+    .filter((update) => update !== null)
+    .map((update) => ({
+      url: `${baseUrl}/updates/${update.slug}`,
+      lastModified: new Date(update.publishedAt),
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
     }));
 
-    const updateRoutes: MetadataRoute.Sitemap = updates
-      .filter((update) => update !== null)
-      .map((update) => ({
-        url: `${baseUrl}/updates/${update.slug}`,
-        lastModified: new Date(update.publishedAt),
-        changeFrequency: "weekly" as const,
-        priority: 0.7,
-      }));
-
-    return [...staticRoutes, ...projectRoutes, ...updateRoutes];
-  } catch (error) {
-    // Si la DB falla (ej: schema desincronizado, conexión caída), retornar solo rutas estáticas
-    // para no bloquear el build ni devolver un sitemap vacío.
-    console.error("[sitemap] DB query failed, returning static routes only:", error);
-    return staticRoutes;
-  }
+  return [...staticRoutes, ...projectRoutes, ...updateRoutes];
 }
