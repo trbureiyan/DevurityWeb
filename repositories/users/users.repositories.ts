@@ -430,17 +430,28 @@ export async function findActiveUsersForTeam() {
   }
 }
 
-export async function updatePasswordByEmail(email: string, hashedPassword: string) {
-  try {
-    const updated = await prisma.users.update({
-      where: { email },
-      data: { password: hashedPassword },
-    });
-    return !!updated;
-  } catch (error) {
-    console.error("updatePasswordByEmail: error updating password for", email, error);
-    return false;
-  }
+export async function getPasswordHashByEmail(email: string): Promise<string | null> {
+  const user = await prisma.users.findUnique({
+    where: { email },
+    select: { password: true },
+  });
+  return user?.password ?? null;
+}
+
+/**
+ * Cambia la contraseña solo si sigue siendo la que se leyó antes, para que dos
+ * peticiones con el mismo enlace no puedan escribir las dos.
+ */
+export async function updatePasswordIfUnchanged(
+  email: string,
+  currentHash: string,
+  newHash: string,
+): Promise<boolean> {
+  const { count } = await prisma.users.updateMany({
+    where: { email, password: currentHash },
+    data: { password: newHash },
+  });
+  return count === 1;
 }
 
 export async function findInactiveUsersWithPagination(

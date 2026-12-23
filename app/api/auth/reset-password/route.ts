@@ -1,12 +1,17 @@
 import { NextResponse } from "next/server";
 import { validateToken } from "@/lib/jwt";
-import { updatePasswordByEmail } from "@/repositories/users/users.repositories";
+import {
+  getPasswordHashByEmail,
+  updatePasswordIfUnchanged,
+} from "@/repositories/users/users.repositories";
+import { passwordFingerprint } from "@/lib/auth/recovery";
 import { bcryptAdapter } from "@/lib/bcrypt";
 import { isValidPassword } from "@/lib/regex";
 import { sendEmail } from "@/lib/email";
 
 const PASSWORD_RULE =
   "La contraseña debe tener mínimo 8 caracteres, con mayúscula, minúscula, número y símbolo";
+const USED_LINK = "Este enlace ya se usó o expiró. Solicita uno nuevo.";
 
 export async function POST(req: Request) {
   try {
@@ -23,9 +28,9 @@ export async function POST(req: Request) {
     }
 
     // Validate token
-    let decoded: { type?: string; email?: string } | null = null;
+    let decoded: { type?: string; email?: string; pf?: string } | null = null;
     try {
-      decoded = (await validateToken(token)) as { type?: string; email?: string };
+      decoded = (await validateToken(token)) as { type?: string; email?: string; pf?: string };
     } catch {
       return NextResponse.json({ ok: false, message: "Token inválido o expirado" }, { status: 401 });
     }
@@ -36,11 +41,15 @@ export async function POST(req: Request) {
 
     const email: string = decoded.email;
 
-    // Hash password and update
+    // El enlace solo sirve mientras la contraseña siga siendo la de cuando se pidió
+    const currentHash = await getPasswordHashByEmail(email);
+    if (!currentHash || decoded.pf !== passwordFingerprint(currentHash)) {
+      return NextResponse.json({ ok: false, message: USED_LINK }, { status: 401 });
+    }
+
     const hashed = await bcryptAdapter.hash(password);
-    const updated = await updatePasswordByEmail(email, hashed);
-    if (!updated) {
-      return NextResponse.json({ ok: false, message: "No se pudo actualizar la contraseña" }, { status: 500 });
+    if (!(await updatePasswordIfUnchanged(email, currentHash, hashed))) {
+      return NextResponse.json({ ok: false, message: USED_LINK }, { status: 401 });
     }
 
     // Send confirmation email
@@ -54,7 +63,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ ok: true, message: "Contraseña actualizada" });
   } catch (error) {
-    console.error("reset-password error:", error);
+    console.error("reset-password error:", error instanceof Error ? error.name : "Unknown");
     return NextResponse.json({ ok: false, message: "Error interno" }, { status: 500 });
   }
 }

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { existUserByEmail } from "@/repositories/users/users.repositories";
+import { getPasswordHashByEmail } from "@/repositories/users/users.repositories";
 import { generateToken } from "@/lib/jwt";
 import { sendEmail } from "@/lib/email";
+import { passwordFingerprint } from "@/lib/auth/recovery";
 
 export async function POST(req: Request) {
   try {
@@ -12,15 +13,18 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, message: "Email es requerido" }, { status: 400 });
     }
 
-    const exists = await existUserByEmail(email);
+    const passwordHash = await getPasswordHashByEmail(email);
 
     // For security don't reveal whether an email exists. But still send success so UX smooth.
-    if (!exists) {
+    if (!passwordHash) {
       return NextResponse.json({ ok: true, message: "Si el correo existe, recibirás un email con instrucciones." });
     }
 
     // Generar token con expiración corta (1 hora)
-    const token = await generateToken({ email, type: "recovery" }, 60 * 60);
+    const token = await generateToken(
+      { email, type: "recovery", pf: passwordFingerprint(passwordHash) },
+      60 * 60,
+    );
 
     // Build recovery link using env or request url
     const origin = process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
