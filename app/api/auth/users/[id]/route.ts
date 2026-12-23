@@ -75,9 +75,11 @@ export async function GET(
     }
 
     // Los correos son solo para su dueño y para un admin
-    const seesEmails =
-      viewerId === user.id.toString() ||
-      (await findByIdWithRole(viewerId))?.roles.name === "admin";
+    let seesEmails = viewerId === user.id.toString();
+    if (!seesEmails) {
+      const viewer = await findByIdWithRole(viewerId);
+      seesEmails = viewer?.is_active === true && viewer.roles.name === "admin";
+    }
 
     // Extraer skills del usuario
     const skills = user.user_skills

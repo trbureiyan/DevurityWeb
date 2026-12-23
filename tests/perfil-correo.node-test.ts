@@ -4,7 +4,8 @@ import { NextRequest } from "next/server";
 
 const PERSONAL = "privado@example.com";
 const INSTITUTIONAL = "persona@usco.edu.co";
-const roles: Record<string, string> = { "1": "admin", "2": "member", "3": "member" };
+const roles: Record<string, string> = { "1": "admin", "2": "member", "3": "member", "4": "admin" };
+const inactive = new Set(["4"]);
 
 const profile = {
   id: 2n, email: INSTITUTIONAL, personal_email: PERSONAL, name: "Ada", last_name: "L",
@@ -19,7 +20,10 @@ const profile = {
   users: {
     findUnique: async ({ where, include }: { where: { id?: bigint; username?: string }; include?: object }) => {
       // findByIdWithRole usa include; el perfil completo usa select
-      if (include && where.id !== undefined) return { roles: { name: roles[String(where.id)] } };
+      if (include && where.id !== undefined) {
+        const viewer = String(where.id);
+        return { roles: { name: roles[viewer] }, is_active: !inactive.has(viewer) };
+      }
       if (where.username === "ada" || where.id === 2n) return profile;
       return null;
     },
@@ -54,4 +58,10 @@ test("a missing username is not filled from the email for other members", async 
   profile.username = null;
   strictEqual((await viewAs("3")).username, "");
   strictEqual((await viewAs("2")).username, "persona");
+});
+
+test("a deactivated admin with a live session gets no emails", async () => {
+  const data = await viewAs("4");
+  strictEqual(data.email, "");
+  strictEqual(data.personal_email, null);
 });
