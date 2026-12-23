@@ -143,8 +143,6 @@ Convenciones: conventional commits, ESLint + TypeScript estricto, pruebas donde 
 ## ⬡ El equipo
 
 - **[Brayan Toro Bustos](https://github.com/trbureiyan)**
-- **[Alexander Lozada Caviedes](https://www.arekkazu.top/)**
-- **Manuel Felipe Rojas Yasno**
 - **[Juan Camilo Mora Castañeda](https://github.com/JucaMora7)**
 
 ---
