@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 export async function POST() {
   try {
     const expiredCookie = `auth_token=; HttpOnly; Path=/; SameSite=Strict; Expires=Thu, 01 Jan 1970 00:00:00 GMT${
@@ -18,7 +19,7 @@ export async function POST() {
       },
     );
   } catch (error) {
-    console.error("Error en logout:", error);
+    logger.error("Error en logout", error);
     return new Response(JSON.stringify({ error: "Error al cerrar sesión" }), {
       status: 500,
       headers: { "Content-Type": "application/json" },

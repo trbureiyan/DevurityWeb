@@ -10,8 +10,12 @@ minimumReleaseAge: 1440
 minimumReleaseAgeIgnoreMissingTime: true
 
 overrides:
-  postcss: '8.5.10'
+  postcss: '8.5.35'
   # Prisma 6.19.3 aún solicita la rama vulnerable; forzamos la versión corregida.
   deepmerge-ts: '8.0.0'
   # sharp 0.34.x tiene vulnerabilidades en libheif; forzamos la versión corregida.
-  sharp: '0.35.4'
+  sharp: '0.35.6'
+  # @prisma/config 6.19.3 fija effect 3.21.0 (ReDoS); forzamos la versión corregida.
+  effect: '3.22.6'
+  # minimatch 10.x (cadena de lint) no tiene parche; la corrección está en 11.
+  'minimatch@10': '11.0.20'

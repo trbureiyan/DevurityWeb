@@ -14,7 +14,8 @@
  *   status    — prisma migrate status
  *
  * Environment:
- *   DATABASE_URL  — required (throws if missing)
+ *   DATABASE_URL           — required (throws if missing)
+ *   DATABASE_URL_UNPOOLED  — required, direct connection used by migrations
  *   SKIP_SEED=1   — skip seeding step in "deploy" command
  *   DRY_RUN=1     — print commands without executing them
  *
@@ -51,9 +52,11 @@ function run(label: string, cmd: string): void {
 }
 
 function assertEnv(): void {
-  if (!process.env.DATABASE_URL) {
-    console.error("❌ DATABASE_URL is not set. Aborting.");
-    process.exit(1);
+  for (const name of ["DATABASE_URL", "DATABASE_URL_UNPOOLED"]) {
+    if (!process.env[name]) {
+      console.error(`❌ ${name} is not set. Aborting.`);
+      process.exit(1);
+    }
   }
 }
 

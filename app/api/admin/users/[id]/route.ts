@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { deleteUserCompletely } from "@/repositories/admin/users.repositories";
 import { extractTokenFromCookies, validateAuthToken } from "@/lib/auth/utils";
 import { csrfAdapter } from "@/lib/csrf";
+import { logger } from "@/lib/logger";
 
 export async function DELETE(
     request: NextRequest,
@@ -34,7 +35,7 @@ export async function DELETE(
         await deleteUserCompletely(id);
         return NextResponse.json({ message: "Usuario eliminado exitosamente" });
     } catch (error) {
-        console.error("Error deleting user:", error);
+        logger.error("Error deleting user", error);
         return NextResponse.json({ error: "Error interno del servidor al eliminar usuario" }, { status: 500 });
     }
 }

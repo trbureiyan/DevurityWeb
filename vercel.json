@@ -3,5 +3,5 @@
   "buildCommand": "prisma generate && prisma migrate deploy && next build",
   "installCommand": "pnpm install --frozen-lockfile",
   "framework": "nextjs",
-  "regions": ["gru1"]
+  "regions": ["cle1"]
 }

@@ -135,6 +135,7 @@ export async function findByIdWithFullProfile(id: string) {
         },
       },
       user_projects: {
+        where: { projects: { is_archived: false } },
         select: {
           projects: {
             select: {
@@ -430,17 +431,28 @@ export async function findActiveUsersForTeam() {
   }
 }
 
-export async function updatePasswordByEmail(email: string, hashedPassword: string) {
-  try {
-    const updated = await prisma.users.update({
-      where: { email },
-      data: { password: hashedPassword },
-    });
-    return !!updated;
-  } catch (error) {
-    console.error("updatePasswordByEmail: error updating password for", email, error);
-    return false;
-  }
+export async function getPasswordHashByEmail(email: string): Promise<string | null> {
+  const user = await prisma.users.findUnique({
+    where: { email },
+    select: { password: true },
+  });
+  return user?.password ?? null;
+}
+
+/**
+ * Cambia la contraseña solo si sigue siendo la que se leyó antes, para que dos
+ * peticiones con el mismo enlace no puedan escribir las dos.
+ */
+export async function updatePasswordIfUnchanged(
+  email: string,
+  currentHash: string,
+  newHash: string,
+): Promise<boolean> {
+  const { count } = await prisma.users.updateMany({
+    where: { email, password: currentHash },
+    data: { password: newHash },
+  });
+  return count === 1;
 }
 
 export async function findInactiveUsersWithPagination(
@@ -752,8 +764,9 @@ export async function updateUserProfile(
 
       // 4. Update Projects (working_on)
       if (data.working_on && Array.isArray(data.working_on)) {
+        // Los vinculos con proyectos archivados no se ven en el formulario: se conservan
         await tx.user_projects.deleteMany({
-          where: { user_id: userIdBigInt },
+          where: { user_id: userIdBigInt, projects: { is_archived: false } },
         });
 
         for (const proj of data.working_on) {

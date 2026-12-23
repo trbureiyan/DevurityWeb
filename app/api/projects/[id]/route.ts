@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   getProjectBySlug,
   updateProject,
-  hardDeleteProject,
 } from "@/repositories/projects/projects.repositories";
 import { extractTokenFromCookies, validateAuthToken } from "@/lib/auth/utils";
 import { revalidateTag } from "next/cache";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import type { ProjectStage } from "@/hooks/useProjects";
 import { validateHref } from "@/lib/utils/url";
+import { logger } from "@/lib/logger";
 
 interface RouteParams {
   params: Promise<{
@@ -60,7 +60,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ success: false, error: "Acceso restringido" }, { status: 403 });
     }
   } catch (error) {
-    console.error("[PUT /api/projects/[id]] Error de autenticación:", error);
+    logger.error("[PUT /api/projects/[id]] Error de autenticación", error);
     return NextResponse.json({ success: false, error: "Sesión inválida" }, { status: 401 });
   }
 
@@ -121,7 +121,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       data: mapProjectToProjectItem(updated),
     });
   } catch (error) {
-    console.error("[PUT /api/projects/[id]] Error al actualizar:", error);
+    logger.error("[PUT /api/projects/[id]] Error al actualizar", error);
     return NextResponse.json(
       { success: false, error: "Error interno del servidor al actualizar" },
       { status: 500 }
@@ -130,7 +130,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 }
 
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
-  // 1. Verificar sesión y roles (requiere admin o lead_project)
+  // 1. Verificar sesión y rol: retirar un proyecto es solo del administrador
   const token = extractTokenFromCookies(request);
   if (!token) {
     return NextResponse.json({ success: false, error: "No autenticado" }, { status: 401 });
@@ -138,11 +138,11 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
 
   try {
     const { role } = await validateAuthToken(token);
-    if (role !== "admin" && role !== "lead_project") {
+    if (role !== "admin") {
       return NextResponse.json({ success: false, error: "Acceso restringido" }, { status: 403 });
     }
   } catch (error) {
-    console.error("[DELETE /api/projects/[id]] Error de autenticación:", error);
+    logger.error("[DELETE /api/projects/[id]] Error de autenticación", error);
     return NextResponse.json({ success: false, error: "Sesión inválida" }, { status: 401 });
   }
 
@@ -158,8 +158,8 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ success: false, error: "Proyecto no encontrado" }, { status: 404 });
     }
 
-    // 3. Borrado físico permanente de la base de datos (hard delete)
-    await hardDeleteProject(existingProject.id);
+    // 3. Archivado lógico: sale del catálogo y conserva sus vínculos
+    await updateProject(existingProject.id, { is_archived: true });
 
     // Revalidar la caché de proyectos
     try {
@@ -170,12 +170,12 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
 
     return NextResponse.json({
       success: true,
-      message: "Proyecto eliminado permanentemente con éxito",
+      message: "Proyecto archivado con éxito",
     });
   } catch (error) {
-    console.error("[DELETE /api/projects/[id]] Error al eliminar:", error);
+    logger.error("[DELETE /api/projects/[id]] Error al archivar", error);
     return NextResponse.json(
-      { success: false, error: "Error interno del servidor al eliminar el proyecto" },
+      { success: false, error: "Error interno del servidor al archivar el proyecto" },
       { status: 500 }
     );
   }

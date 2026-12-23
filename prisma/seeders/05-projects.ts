@@ -251,9 +251,9 @@ export async function seedProjects(prisma: PrismaClient) {
     await prisma.projects.upsert({
       where: { slug: project.slug },
       update: {
-        // start_date intentionally excluded to preserve historical value
+        // start_date intentionally excluded to preserve historical value.
+        // is_archived tambien: retirar un proyecto se decide en la aplicacion.
         ...rest,
-        is_archived,
       },
       create: {
         ...rest,

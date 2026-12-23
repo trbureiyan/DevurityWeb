@@ -4,6 +4,7 @@ import { extractTokenFromCookies, validateAuthToken } from "@/lib/auth/utils";
 import { revalidateTag } from "next/cache";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { validateHref } from "@/lib/utils/url";
+import { logger } from "@/lib/logger";
 
 // Sanitiza una cadena para generar un slug amigable y válido
 function slugify(text: string): string {
@@ -86,7 +87,7 @@ export async function GET(request: NextRequest) {
   try {
     ({ role } = await validateAuthToken(token));
   } catch (error) {
-    console.error("[GET /api/updates] Error de autenticación:", error);
+    logger.error("[GET /api/updates] Error de autenticación", error);
     return NextResponse.json(
       { success: false, error: "Sesión inválida" },
       { status: 401, headers: noStoreHeaders },
@@ -108,7 +109,7 @@ export async function GET(request: NextRequest) {
       data: updates.map(mapUpdateToUpdateItem),
     }, { headers: noStoreHeaders });
   } catch (error) {
-    console.error("[GET /api/updates] Error al cargar la lista administrativa:", error);
+    logger.error("[GET /api/updates] Error al cargar la lista administrativa", error);
     return NextResponse.json(
       { success: false, error: "Error interno del servidor al cargar las actualizaciones" },
       { status: 500, headers: noStoreHeaders },
@@ -129,7 +130,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "Acceso restringido" }, { status: 403 });
     }
   } catch (error) {
-    console.error("[POST /api/updates] Error de autenticación:", error);
+    logger.error("[POST /api/updates] Error de autenticación", error);
     return NextResponse.json({ success: false, error: "Sesión inválida" }, { status: 401 });
   }
 
@@ -190,7 +191,7 @@ export async function POST(request: NextRequest) {
       { status: 201 }
     );
   } catch (error) {
-    console.error("[POST /api/updates] Error al crear actualización:", error);
+    logger.error("[POST /api/updates] Error al crear actualización", error);
     return NextResponse.json(
       { success: false, error: "Error interno del servidor al crear la actualización" },
       { status: 500 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { findInactiveUsersWithPagination } from "@/repositories/users/users.repositories";
 import { extractTokenFromCookies } from "@/lib/auth/utils";
 import { verifyJwtPayload } from "@/lib/auth/jwt-edge";
+import { logger } from "@/lib/logger";
 
 export async function GET(request: NextRequest) {
   const token = extractTokenFromCookies(request);
@@ -68,7 +69,7 @@ export async function GET(request: NextRequest) {
       data: serializedResult,
     });
   } catch (error) {
-    console.error("Error fetching pending users:", error);
+    logger.error("Error fetching pending users", error);
     return NextResponse.json(
       {
         success: false,

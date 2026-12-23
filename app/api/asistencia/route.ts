@@ -3,6 +3,7 @@ import prisma from "@/lib/postgresDriver";
 import { csrfAdapter } from "@/lib/csrf";
 import { extractTokenFromCookies } from "@/lib/auth/utils";
 import { verifyJwtPayload } from "@/lib/auth/jwt-edge";
+import { logger } from "@/lib/logger";
 
 /**
  * Registra asistencia mediante escaneo de QR.
@@ -194,7 +195,7 @@ export async function POST(request: NextRequest) {
       fecha: nuevaAsistencia.attendance_date,
     });
   } catch (error) {
-    console.error("Error al registrar asistencia:", error);
+    logger.error("Error al registrar asistencia", error);
     return NextResponse.json(
       { error: "Error interno del servidor" },
       { status: 500 },
@@ -255,7 +256,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(serializedAsistencias);
   } catch (error) {
-    console.error("Error al obtener asistencias:", error);
+    logger.error("Error al obtener asistencias", error);
     return NextResponse.json(
       { error: "Error al obtener asistencias" },
       { status: 500 },

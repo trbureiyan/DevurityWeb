@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { updateUserRole } from "@/repositories/admin/users.repositories";
 import { csrfAdapter } from "@/lib/csrf";
 import { extractTokenFromCookies, validateAuthToken } from "@/lib/auth/utils";
+import { logger } from "@/lib/logger";
 
 export async function PATCH(
     request: NextRequest,
@@ -25,7 +26,7 @@ export async function PATCH(
         try {
             decoded = await validateAuthToken(token);
         } catch (error) {
-            console.error("Error de autenticación al actualizar el rol:", error);
+            logger.error("Error de autenticación al actualizar el rol", error);
             return NextResponse.json({ error: "Sesión inválida" }, { status: 401 });
         }
         if (decoded.role !== "admin") {
@@ -42,7 +43,7 @@ export async function PATCH(
         const updatedUser = await updateUserRole(id, role);
         return NextResponse.json({ message: "Rol actualizado exitosamente", user: updatedUser });
     } catch (error) {
-        console.error("Error updating user role:", error);
+        logger.error("Error updating user role", error);
         if (error instanceof Error && error.message === "Rol no encontrado") {
             return NextResponse.json({ error: error.message }, { status: 404 });
         }

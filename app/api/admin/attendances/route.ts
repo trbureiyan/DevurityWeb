@@ -5,6 +5,7 @@ import { getAttendancesPaginated } from "@/repositories/admin/attendances.reposi
 import prisma from "@/lib/postgresDriver";
 import { csrfAdapter } from "@/lib/csrf";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { logger } from "@/lib/logger";
 
 export async function GET(request: NextRequest) {
   // autenticación y autorización antes de procesar parámetros
@@ -39,7 +40,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(result);
   } catch (error) {
-    console.error("Error fetching attendances:", error);
+    logger.error("Error fetching attendances", error);
     return NextResponse.json({ error: "Error interno del servidor" }, { status: 500 });
   }
 }
@@ -69,10 +70,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Token CSRF inválido" }, { status: 403 });
     }
 
-    console.log("[Attendances API] POST /api/admin/attendances start");
     const { qrData } = await req.json();
-
-    console.log("[Attendances API] Body received", { hasQrData: !!qrData });
 
     if (!qrData) {
       return NextResponse.json(
@@ -167,10 +165,6 @@ export async function POST(req: NextRequest) {
     });
 
     if (existingAttendance) {
-      console.log("[Attendances API] Duplicate attendance detected", {
-        userId,
-        existingDate: existingAttendance.attendance_date,
-      });
       return NextResponse.json(
         {
           error: "Asistencia ya registrada hoy",
@@ -192,11 +186,6 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    console.log("[Attendances API] Attendance created", {
-      attendanceId: attendance.id,
-      userId,
-    });
-
     return NextResponse.json({
       id: attendance.id.toString(),
       usuario: {
@@ -206,7 +195,7 @@ export async function POST(req: NextRequest) {
       fecha: attendance.attendance_date.toLocaleString("es-CO"),
     });
   } catch (error) {
-    console.error("Error al registrar asistencia:", error);
+    logger.error("Error al registrar asistencia", error);
     return NextResponse.json(
       { error: "Error interno del servidor" },
       { status: 500 },
