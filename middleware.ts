@@ -192,14 +192,6 @@ async function verifyCsrf(request: NextRequest): Promise<NextResponse | null> {
   // Obtener tokens
   const csrfTokenFromHeader = request.headers.get("x-csrf-token");
   const csrfTokenFromCookie = request.cookies.get("csrf_token")?.value;
-  // Debug logs
-  console.log("[CSRF] Checking", {
-    method,
-    path,
-    hasHeader: !!csrfTokenFromHeader,
-    hasCookie: !!csrfTokenFromCookie,
-  });
-
   // Verificar que ambos tokens existan y coincidan
   if (!csrfTokenFromHeader || !csrfTokenFromCookie) {
     console.warn("[CSRF] Missing token", {
@@ -215,7 +207,7 @@ async function verifyCsrf(request: NextRequest): Promise<NextResponse | null> {
   }
   // Debug log antes de la validación
   if (!csrfAdapter.validateToken(csrfTokenFromHeader, csrfTokenFromCookie)) {
-    console.warn("[CSRF] Invalid token", { method, path });
+    console.warn("[CSRF] Invalid token", { method });
     return NextResponse.json(
       { error: "Token CSRF inválido" },
       {

@@ -4,6 +4,7 @@ import { getAttendancesForExport } from "@/repositories/admin/attendances.reposi
 import { extractTokenFromCookies } from "@/lib/auth/utils";
 import { verifyJwtPayload } from "@/lib/auth/jwt-edge";
 import { formatDateCO } from "@/lib/utils/date";
+import { logger } from "@/lib/logger";
 
 // Prefija con apóstrofo los valores de texto que Excel interpretaría como fórmula.
 function sanitizeCell(value: string): string {
@@ -74,7 +75,7 @@ export async function GET(request: NextRequest) {
     if (isTruncated) res.headers.set("X-Export-Truncated", "true");
     return res;
   } catch (error) {
-    console.error("Error generating attendance export:", error);
+    logger.error("Error generating attendance export", error);
     return NextResponse.json({ error: "Error al generar el archivo" }, { status: 500 });
   }
 }

@@ -8,6 +8,7 @@ import {
   findByIdWithRole,
   findByUsername
 } from "@/repositories/users/users.repositories";
+import { logger } from "@/lib/logger";
 
 export async function GET(
   request: NextRequest,
@@ -49,20 +50,15 @@ export async function GET(
     
     // Verificar si el parámetro es un número (ID) o un string (username)
     const isNumericId = /^\d+$/.test(id);
-    console.log(`[API] Buscando usuario con parámetro: ${id}, es numérico: ${isNumericId}`);
     
     if (isNumericId) {
       user = await findByIdWithFullProfile(id);
-      console.log(`[API] Usuario encontrado por ID:`, user ? "Sí" : "No");
     } else {
       // Intentar buscar por username
-      console.log(`[API] Buscando por username: ${id}`);
       const userByUsername = await findByUsername(id);
-      console.log(`[API] Usuario encontrado por username:`, userByUsername ? "Sí" : "No");
       if (userByUsername) {
         // Si encontramos el usuario por username, obtener su perfil completo
         user = await findByIdWithFullProfile(userByUsername.id.toString());
-        console.log(`[API] Perfil completo obtenido:`, user ? "Sí" : "No");
       }
     }
 
@@ -125,7 +121,7 @@ export async function GET(
     // Retornar datos directamente (sin envolver en "user") para compatibilidad con el frontend
     return NextResponse.json(userData);
   } catch (error) {
-    console.error("Error obteniendo datos del usuario:", error);
+    logger.error("Error obteniendo datos del usuario", error);
 
     if (error instanceof Error) {
       if (
@@ -187,8 +183,6 @@ export async function PUT(
     let targetUserId: string;
     const isNumericId = /^\d+$/.test(id);
     
-    console.log(`[API PUT] Authenticated user: ${authenticatedUserId}, Target: ${id} (numeric: ${isNumericId})`);
-    
     if (isNumericId) {
       targetUserId = id;
     } else {
@@ -203,28 +197,20 @@ export async function PUT(
       targetUserId = userByUsername.id.toString();
     }
 
-    console.log(`[API PUT] Resolved target user ID: ${targetUserId}`);
-
     // Verificar que el usuario autenticado está actualizando su propio perfil o es admin
     if (authenticatedUserId !== targetUserId) {
       const currentUser = await findByIdWithRole(authenticatedUserId);
       
       if (!currentUser || currentUser.roles.name !== "admin") {
-        console.log(`[API PUT] Authorization failed: User ${authenticatedUserId} cannot edit profile ${targetUserId}`);
         return NextResponse.json(
           { error: "No autorizado para modificar este perfil" },
           { status: 403 }
         );
       }
-      console.log(`[API PUT] Admin ${authenticatedUserId} editing profile ${targetUserId}`);
-    } else {
-      console.log(`[API PUT] User editing own profile: ${authenticatedUserId}`);
     }
 
     // Obtener datos del body
     const body = await request.json();
-
-    console.log("[API PUT /users/[id]] Updating profile for user:", targetUserId, "fields:", Object.keys(body));
 
     // Actualizar perfil usando el repositorio
     try {
@@ -244,7 +230,7 @@ export async function PUT(
     }
     // Debugging info
   } catch (error) {
-    console.error("Error actualizando perfil del usuario:", error);
+    logger.error("Error actualizando perfil del usuario", error);
 
     if (error instanceof Error) {
       // Errores de validación específicos

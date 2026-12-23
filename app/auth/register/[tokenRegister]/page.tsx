@@ -159,6 +159,9 @@ export default function ValidacionPage() {
         } else if (response.status === 409) {
           errorMessage =
             "Ya existe un usuario registrado con este correo electrónico.";
+        } else if (response.status === 503) {
+          errorMessage =
+            "El servidor no está disponible. Intenta de nuevo en un momento.";
         } else if (response.status === 500) {
           errorMessage =
             "Error interno del servidor. Por favor intenta más tarde.";

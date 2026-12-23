@@ -33,6 +33,10 @@ export function useTokenValidation(): UseTokenValidationResult {
             setSubmissionError(
               "Este enlace de registro ha expirado o es inválido. Por favor solicita un nuevo enlace.",
             );
+          } else if (response.status === 503) {
+            setSubmissionError(
+              "El servidor no está disponible. Tu enlace sigue siendo válido: intenta de nuevo en un momento.",
+            );
           } else {
             setSubmissionError(
               "Error al validar el enlace de registro. Por favor intenta nuevamente.",

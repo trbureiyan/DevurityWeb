@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { updateUserStatus } from "@/repositories/admin/users.repositories";
 import { extractTokenFromCookies, validateAuthToken } from "@/lib/auth/utils";
 import { csrfAdapter } from "@/lib/csrf";
+import { logger } from "@/lib/logger";
 
 export async function PATCH(
     request: NextRequest,
@@ -40,7 +41,7 @@ export async function PATCH(
         const updatedUser = await updateUserStatus(id, is_active);
         return NextResponse.json({ message: "Estado actualizado", user: updatedUser });
     } catch (error) {
-        console.error("Error updating user status:", error);
+        logger.error("Error updating user status", error);
         return NextResponse.json({ error: "Error interno del servidor" }, { status: 500 });
     }
 }

@@ -3,6 +3,7 @@ import { generateToken } from "@/lib/jwt";
 import { bcryptAdapter } from "@/lib/bcrypt";
 import { emailUniversity } from "@/lib/regex";
 import { findByEmailWithRole } from "@/repositories/users/users.repositories";
+import { logger } from "@/lib/logger";
 
 const loginAttempts = new Map<string, { count: number; lastAttempt: number }>();
 const MAX_ATTEMPTS = 5;
@@ -150,7 +151,7 @@ export async function POST(request: Request) {
       },
     );
   } catch (error) {
-    console.error("Error en login:", error);
+    logger.error("Error en login", error);
     return new Response(
       JSON.stringify({
         error: "Error interno del servidor",

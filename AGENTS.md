@@ -1,7 +1,7 @@
 # AGENTS
 
 DevurityWeb — Plataforma oficial del Semillero de Investigación Devurity (Universidad Surcolombiana).
-Next.js 15 (App Router), React 19, TypeScript strict, Tailwind v4, Prisma ORM 6 (PostgreSQL), JWT + CSRF + RBAC, Vercel (`gru1`).
+Next.js 15 (App Router), React 19, TypeScript strict, Tailwind v4, Prisma ORM 6 (PostgreSQL), JWT + CSRF + RBAC, Vercel (`cle1`).
 
 ---
 

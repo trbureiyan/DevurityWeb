@@ -8,6 +8,7 @@ import { passwordFingerprint } from "@/lib/auth/recovery";
 import { bcryptAdapter } from "@/lib/bcrypt";
 import { isValidPassword } from "@/lib/regex";
 import { sendEmail } from "@/lib/email";
+import { logger } from "@/lib/logger";
 
 const PASSWORD_RULE =
   "La contraseña debe tener mínimo 8 caracteres, con mayúscula, minúscula, número y símbolo";
@@ -63,7 +64,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ ok: true, message: "Contraseña actualizada" });
   } catch (error) {
-    console.error("reset-password error:", error instanceof Error ? error.name : "Unknown");
+    logger.error("reset-password error", error);
     return NextResponse.json({ ok: false, message: "Error interno" }, { status: 500 });
   }
 }

@@ -23,8 +23,18 @@ const duplicate = (target: string[]) =>
       return null;
     },
   },
-  skills: { findUnique: async () => ({ id: 1n, name: "Linux" }) },
-  programs: { findUnique: async () => ({ id: 1n, name: "Ingeniería de Software" }) },
+  skills: {
+    findUnique: async () => {
+      if (lookupError) throw lookupError;
+      return { id: 1n, name: "Linux" };
+    },
+  },
+  programs: {
+    findUnique: async () => {
+      if (lookupError) throw lookupError;
+      return { id: 1n, name: "Ingeniería de Software" };
+    },
+  },
   $transaction: async () => {
     throw createError;
   },
@@ -90,4 +100,26 @@ test("a preview deployment links the confirmation email to itself", async () => 
   strictEqual((await startRegistration()).status, 200);
 
   match(mails[0], /href="https:\/\/rama-equipo\.vercel\.app\/auth\/register\//);
+});
+
+async function openConfirmationLink(token?: string) {
+  const { GET } = await import("../app/api/auth/register/[tokenRegister]/route");
+  const { generateToken } = await import("../lib/jwt");
+  const value = token ?? (await generateToken({ email: "nueva@usco.edu.co", name: "Nueva", lastname: "Persona" }));
+  return GET(new NextRequest("http://localhost/api/auth/register/t"), { params: Promise.resolve({ tokenRegister: value }) });
+}
+
+test("a database outage is not reported as a broken link", async () => {
+  lookupError = new Error("Can't reach database server");
+  const opened = await openConfirmationLink();
+  const sent = await completeRegistration();
+  lookupError = null;
+
+  strictEqual(opened.status, 503);
+  strictEqual(sent.status, 503);
+  match((await sent.json()).Error, /servidor/);
+});
+
+test("an invalid link still answers 422", async () => {
+  strictEqual((await openConfirmationLink("no-es-un-token")).status, 422);
 });

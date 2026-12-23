@@ -1,5 +1,6 @@
 import { getAllSkills } from "@/repositories/skills/skills.repositories";
 import { errorRequest } from "@/lib/error";
+import { logger } from "@/lib/logger";
 
 export async function GET() {
   try {
@@ -15,7 +16,7 @@ export async function GET() {
       },
     );
   } catch (error) {
-    console.error("Error fetching skills:", error);
+    logger.error("Error fetching skills", error);
     return new Response(
       JSON.stringify(
         errorRequest("skills", "Error al obtener las habilidades"),

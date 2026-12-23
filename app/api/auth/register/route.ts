@@ -4,6 +4,7 @@ import { generateToken } from "@/lib/jwt";
 import { emailUniversity } from "@/lib/regex";
 import { appUrl } from "@/lib/utils/app-url";
 import { existUserByEmail } from "@/repositories/users/users.repositories";
+import { logger } from "@/lib/logger";
 
 export async function POST(request: Request) {
   let body: { name?: string; lastname?: string; email?: string };
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
   try {
     alreadyRegistered = await existUserByEmail(normalizedEmail);
   } catch (error) {
-    console.error("[register] base no disponible:", error instanceof Error ? error.name : "Unknown");
+    logger.error("[register] base no disponible", error);
     return new Response(
       JSON.stringify({ message: "El servidor no está disponible. Intenta de nuevo en un momento." }),
       { status: 503, headers: { "Content-Type": "application/json" } },

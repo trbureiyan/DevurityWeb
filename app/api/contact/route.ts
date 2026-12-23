@@ -4,6 +4,7 @@ import { EmailOptions, sendEmail } from "@/lib/email";
 import { verifyAltchaPayload } from "@/lib/altcha";
 import { csrfAdapter } from "@/lib/csrf";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { logger } from "@/lib/logger";
 
 /**
  * Valida y envía mensajes del formulario de contacto público.
@@ -171,7 +172,7 @@ export async function POST(request: NextRequest) {
       }
     );
   } catch (error) {
-    console.error("Error en /api/contact:", error);
+    logger.error("Error en /api/contact", error);
     return new Response(
       JSON.stringify(
         errorRequest(

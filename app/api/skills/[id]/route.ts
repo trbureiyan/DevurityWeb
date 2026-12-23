@@ -6,6 +6,7 @@ import {
   UpdateSkillData,
 } from "@/repositories/skills/skills.repositories";
 import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
+import { logger } from "@/lib/logger";
 
 interface RouteParams {
   params: Promise<{
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
     return NextResponse.json({ success: true, data: skill });
   } catch (error) {
-    console.error("Error fetching skill:", error);
+    logger.error("Error fetching skill", error);
     return NextResponse.json(
       { success: false, error: "Failed to fetch skill" },
       { status: 500 },
@@ -76,7 +77,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const updatedSkill = await updateSkill(skillId, updateData);
     return NextResponse.json({ success: true, data: updatedSkill });
   } catch (error) {
-    console.error("Error updating skill:", error);
+    logger.error("Error updating skill", error);
 
     if ((error as { code?: string }).code === "P2002") {
       return NextResponse.json(
@@ -121,7 +122,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
       data: deletedSkill,
     });
   } catch (error) {
-    console.error("Error deleting skill:", error);
+    logger.error("Error deleting skill", error);
 
     if ((error as { code?: string }).code === "P2025") {
       return NextResponse.json(

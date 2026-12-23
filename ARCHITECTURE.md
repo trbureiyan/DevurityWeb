@@ -264,8 +264,8 @@ Exempt endpoints bypass CSRF checks: `/api/auth/login`, `/api/auth/register`, `/
 
 ## Deployment & CI/CD Pipeline
 
-- **Target Platform**: Vercel Serverless (Region `gru1` Sao Paulo).
-- **Vercel Build Command**: `prisma migrate deploy && next build`
+- **Target Platform**: Vercel Serverless (Region `cle1` Cleveland, next to the database in `us-east-2`).
+- **Vercel Build Command**: `prisma generate && prisma migrate deploy && next build`. Migrations use `DATABASE_URL_UNPOOLED` (direct connection); the app uses `DATABASE_URL` (pooled). The build does not run the seed.
 - **CI Workflow** (`.github/workflows/ci.yml`):
   1. Setup Node.js 24.22.1 + pnpm 12.15.0.
   2. Install dependencies with `pnpm install --frozen-lockfile`.

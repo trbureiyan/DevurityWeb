@@ -8,6 +8,7 @@ import { revalidateTag } from "next/cache";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import type { ProjectStage } from "@/hooks/useProjects";
 import { validateHref } from "@/lib/utils/url";
+import { logger } from "@/lib/logger";
 
 interface RouteParams {
   params: Promise<{
@@ -59,7 +60,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ success: false, error: "Acceso restringido" }, { status: 403 });
     }
   } catch (error) {
-    console.error("[PUT /api/projects/[id]] Error de autenticación:", error);
+    logger.error("[PUT /api/projects/[id]] Error de autenticación", error);
     return NextResponse.json({ success: false, error: "Sesión inválida" }, { status: 401 });
   }
 
@@ -120,7 +121,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       data: mapProjectToProjectItem(updated),
     });
   } catch (error) {
-    console.error("[PUT /api/projects/[id]] Error al actualizar:", error);
+    logger.error("[PUT /api/projects/[id]] Error al actualizar", error);
     return NextResponse.json(
       { success: false, error: "Error interno del servidor al actualizar" },
       { status: 500 }
@@ -141,7 +142,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ success: false, error: "Acceso restringido" }, { status: 403 });
     }
   } catch (error) {
-    console.error("[DELETE /api/projects/[id]] Error de autenticación:", error);
+    logger.error("[DELETE /api/projects/[id]] Error de autenticación", error);
     return NextResponse.json({ success: false, error: "Sesión inválida" }, { status: 401 });
   }
 
@@ -172,7 +173,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
       message: "Proyecto archivado con éxito",
     });
   } catch (error) {
-    console.error("[DELETE /api/projects/[id]] Error al archivar:", error);
+    logger.error("[DELETE /api/projects/[id]] Error al archivar", error);
     return NextResponse.json(
       { success: false, error: "Error interno del servidor al archivar el proyecto" },
       { status: 500 }

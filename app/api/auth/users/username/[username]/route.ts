@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateAuthToken } from "@/lib/auth/utils";
 import { findByUsername } from "@/repositories/users/users.repositories";
+import { logger } from "@/lib/logger";
 
 // Modulo API para obtener usuario por username
 
@@ -64,7 +65,7 @@ export async function GET(
       last_name: user.last_name,
     });
   } catch (error) {
-    console.error("Error obteniendo usuario por username:", error);
+    logger.error("Error obteniendo usuario por username", error);
 
     if (error instanceof Error) {
       if (

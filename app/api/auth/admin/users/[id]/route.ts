@@ -9,6 +9,7 @@ import { appUrl } from "@/lib/utils/app-url";
 import { errorRequest } from "@/lib/error";
 import { extractTokenFromCookies } from "@/lib/auth/utils";
 import { verifyJwtPayload } from "@/lib/auth/jwt-edge";
+import { logger } from "@/lib/logger";
 
 async function requireAdmin(request: NextRequest): Promise<NextResponse | null> {
   const token = extractTokenFromCookies(request);
@@ -116,7 +117,7 @@ export async function PUT(
       );
     }
   } catch (error) {
-    console.error("Error approving user:", error);
+    logger.error("Error approving user", error);
     return NextResponse.json(
       {
         success: false,
@@ -165,7 +166,7 @@ export async function DELETE(
       );
     }
   } catch (error) {
-    console.error("Error rejecting user:", error);
+    logger.error("Error rejecting user", error);
     return NextResponse.json(
       {
         success: false,
@@ -216,7 +217,7 @@ export async function GET(
       data: serializedUser,
     });
   } catch (error) {
-    console.error("Error fetching user:", error);
+    logger.error("Error fetching user", error);
     return NextResponse.json(
       {
         success: false,
