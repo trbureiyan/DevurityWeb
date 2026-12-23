@@ -261,6 +261,21 @@ test("a network out of sign-in quota does not spend the attempts on an account",
   strictEqual(await login(VICTIM, PASSWORD, "10.1.4.1"), 200);
 });
 
+test("a network out of quota does not keep counting the requests it rejects", async () => {
+  await times(60, (i) => login(`nadie${i}@usco.edu.co`, WRONG, "10.1.8.1"));
+  strictEqual(countOf("login-ip"), 50);
+});
+
+test("a request rejected by the network gives its count back even while another is being refunded", async () => {
+  await times(5, () => login(VICTIM, WRONG, "10.1.9.1"));
+  await times(44, (i) => login(`nadie${i}@usco.edu.co`, WRONG, "10.1.9.1"));
+  // la primera ocupa el último cupo de la red y la rechaza su cuenta; la segunda ya no cabe en la red
+  const statuses = await Promise.all([login(VICTIM, WRONG, "10.1.9.1"), login(OWN, PASSWORD, "10.1.9.1")]);
+  strictEqual(statuses.join(), "429,429");
+  strictEqual(countOf("login-ip"), 49);
+  strictEqual(await login(OWN, PASSWORD, "10.1.9.1"), 200);
+});
+
 test("a failed refund does not let a rejected request through", async () => {
   await times(3, () => recover(VICTIM, "10.1.5.1"));
   releaseDown = true;

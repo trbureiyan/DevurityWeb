@@ -66,9 +66,9 @@ export type Admission = {
 
 /**
  * Suma un intento a cada contador, en orden, y se detiene en el primero que ya
- * no admite más. Una petición rechazada devuelve lo que sumó en los anteriores,
- * así no gasta cupos ajenos. El tope de la red va primero: si la rechaza, el
- * del correo o la cuenta ni se toca.
+ * no admite más. Una petición rechazada devuelve todo lo que sumó, también en el
+ * contador que la rechazó, así no gasta ningún cupo. El tope de la red va
+ * primero: si la rechaza, el del correo o la cuenta ni se toca.
  *
  * Entre sumar y devolver, otra petición simultánea puede ver un intento de más:
  * el margen se equivoca rechazando, nunca admitiendo de más.
@@ -87,11 +87,12 @@ export async function consume(...counters: Counter[]): Promise<Admission> {
       const { max, windowMs } = LIMITS[counter[0]];
       const key = counterKey(counter);
       const row = await countAttempt(key, new Date(now.getTime() + windowMs), now);
+      // también el que rechaza: si no se devuelve, ocupa el cupo que libere otra petición
+      holds.push({ key, resetAt: row.reset_at });
       if (row.count > max) {
         blockedUntil = row.reset_at.getTime();
         break;
       }
-      holds.push({ key, resetAt: row.reset_at });
     }
   } catch (error) {
     logger.error("[rateLimit] no se pudo contar el intento", error);
