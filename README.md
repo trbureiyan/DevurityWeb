@@ -91,9 +91,11 @@ cd DevurityWeb
 corepack enable
 pnpm install
 cp .env.example .env
-pnpm exec prisma db push
+pnpm exec prisma migrate dev
 pnpm run dev
 ```
+
+Si ya tenías una base local creada con `db push`, márcala como migrada una vez con `pnpm exec prisma migrate resolve --applied 20261223000000_init`.
 
 Requiere Node 24.22.1, pnpm 12.15.0 y una instancia de PostgreSQL. El proyecto usa pnpm con lockfile versionado para builds deterministas; npm no es compatible.
 
