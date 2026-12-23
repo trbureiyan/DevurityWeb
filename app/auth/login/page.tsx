@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuthContext } from "@/contexts/AuthContext";
 import { IMAGES } from "@/public/images";
 import { emailUniversity } from "@/lib/regex";
+import { SERVER_UNAVAILABLE } from "@/lib/auth/login-error";
 
 interface Slide {
   title: string;
@@ -35,6 +36,7 @@ function LoginPageContent() {
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
+  const [loginError, setLoginError] = useState("");
   const { login, isLoading } = useAuthContext();
 
   const router = useRouter();
@@ -126,11 +128,8 @@ function LoginPageContent() {
       const redirectTo = redirectFromParam || result.redirectTo || "/profile";
       router.push(redirectTo);
     } catch (error) {
-      if (error instanceof Error) {
-        setShowErrorModal(true);
-      } else {
-        setShowErrorModal(true);
-      }
+      setLoginError(error instanceof Error ? error.message : SERVER_UNAVAILABLE);
+      setShowErrorModal(true);
       setIsSubmitting(false);
     }
   };
@@ -456,8 +455,7 @@ function LoginPageContent() {
               Error de Login
             </h3>
             <p className="text-gray-300 mb-6">
-              Credenciales incorrectas o cuenta pendiente de aprobación.
-              Verifica tus datos e intenta nuevamente.
+              {loginError}
             </p>
             <button
               onClick={handleCloseErrorModal}

@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import logger from "@/lib/logger";
 import type { AuthUserDTO } from "@/lib/types/user.types";
+import { loginErrorMessage, SERVER_UNAVAILABLE } from "@/lib/auth/login-error";
 
 // Re-export AuthUserDTO as User for backward compatibility
 export type User = AuthUserDTO;
@@ -187,16 +188,22 @@ export function useAuth() {
     email: string,
     password: string,
   ): Promise<LoginResponse> => {
-    const response = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
+    let response: Response;
+    try {
+      response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+    } catch {
+      throw new Error(SERVER_UNAVAILABLE);
+    }
 
-    const data = await response.json();
+    // La plataforma puede responder HTML (caída o tiempo agotado)
+    const data = await response.json().catch(() => null);
 
-    if (!response.ok) {
-      throw new Error(data.error || "Error en login");
+    if (!response.ok || !data) {
+      throw new Error(loginErrorMessage(response.status, data));
     }
 
     // Actualizar estado con datos del usuario

@@ -75,18 +75,6 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!user.is_active) {
-      return new Response(
-        JSON.stringify({
-          error: "Tu cuenta está pendiente de aprobación por un administrador",
-        }),
-        {
-          status: 403,
-          headers: { "Content-Type": "application/json" },
-        },
-      );
-    }
-
     const isPasswordValid = await bcryptAdapter.compare(
       normalizedPassword,
       user.password,
@@ -99,6 +87,19 @@ export async function POST(request: Request) {
         }),
         {
           status: 401,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+    }
+
+    // Después de la contraseña: el estado de la cuenta solo se revela a quien la conoce
+    if (!user.is_active) {
+      return new Response(
+        JSON.stringify({
+          error: "Tu cuenta está pendiente de aprobación por un administrador",
+        }),
+        {
+          status: 403,
           headers: { "Content-Type": "application/json" },
         },
       );
