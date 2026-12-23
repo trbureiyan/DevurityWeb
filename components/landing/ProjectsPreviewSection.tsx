@@ -19,7 +19,7 @@ export default async function ProjectsPreviewSection() {
   const featured = sorted.slice(0, 3);
 
   return (
-    <section className="relative py-20 lg:py-28 bg-variable-collection-fondo overflow-hidden">
+    <section id="proyectos" className="relative py-20 lg:py-28 bg-variable-collection-fondo overflow-hidden">
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-red-600/5 rounded-full blur-3xl pointer-events-none" />
 
       <div className="relative container mx-auto px-6 md:px-10">

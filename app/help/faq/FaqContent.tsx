@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 
 const faqs = [
   {
@@ -41,7 +42,6 @@ export default function FAQPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [activeFAQ, setActiveFAQ] = useState<{ q: string; a: string } | null>(null);
 
-  const articleRefs = useRef<(HTMLElement | null)[]>([]);
   const dialogRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
 
@@ -53,18 +53,10 @@ export default function FAQPage() {
     }
   }, [modalOpen]);
 
-  function openModalAt(index: number, faq: { q: string; a: string }, trigger: HTMLElement) {
+  function openModal(faq: { q: string; a: string }, trigger: HTMLElement) {
     triggerRef.current = trigger;
-    const target = articleRefs.current[index];
-
-    if (target) {
-      target.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-
-    setTimeout(() => {
-      setActiveFAQ(faq);
-      setModalOpen(true);
-    }, 300);
+    setActiveFAQ(faq);
+    setModalOpen(true);
   }
 
   function closeModal() {
@@ -94,12 +86,9 @@ export default function FAQPage() {
       </h1>
 
       <div className="space-y-6">
-        {faqs.map((item, i) => (
+        {faqs.map((item) => (
           <article
             key={item.q}
-            ref={(el) => {
-              articleRefs.current[i] = el;
-            }}
             className="p-6 rounded-lg border border-[var(--color-selected)] bg-[var(--placeholder)]/15
             transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02]
             hover:shadow-[0_0_15px_var(--color-variable-collection-botones)]"
@@ -111,7 +100,7 @@ export default function FAQPage() {
             </p>
 
             <button
-              onClick={(e) => openModalAt(i, item, e.currentTarget)}
+              onClick={(e) => openModal(item, e.currentTarget)}
               className="mt-3 px-3 py-1 rounded-md border border-[var(--color-variable-collection-botones)]
               bg-[var(--placeholder)]/10 hover:bg-[var(--placeholder)]/20 transition"
             >
@@ -125,7 +114,8 @@ export default function FAQPage() {
         Si no encuentras tu respuesta, consulta directamente con el coordinador del semillero.
       </footer>
 
-      {modalOpen && activeFAQ && (
+      {/* en body: la animación de la sección atraparía el fixed */}
+      {modalOpen && activeFAQ && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
           <div
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
@@ -139,7 +129,7 @@ export default function FAQPage() {
           <div
             ref={dialogRef}
             className="relative z-10 max-w-3xl w-full bg-[var(--variable-collection-placeholder)]/95
-                       border border-[var(--color-selected)] rounded-2xl p-6 shadow-2xl"
+                       border border-[var(--color-selected)] rounded-2xl p-6 shadow-2xl max-h-[85vh] overflow-y-auto"
             role="dialog"
             aria-modal="true"
             aria-label="Detalle de pregunta frecuente"
@@ -163,7 +153,8 @@ export default function FAQPage() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </section>
   );

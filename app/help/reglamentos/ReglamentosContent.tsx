@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 
 const reglamentoCompleto = [
   {
@@ -269,7 +270,8 @@ export default function ReglamentosPage() {
         ))}
       </div>
 
-      {modalOpen && activeArticle && (
+      {/* en body: la animación de la sección atraparía el fixed */}
+      {modalOpen && activeArticle && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
           <div
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
@@ -283,7 +285,7 @@ export default function ReglamentosPage() {
           <div
             ref={dialogRef}
             className="relative z-10 max-w-3xl w-full bg-[var(--variable-collection-placeholder)]/95
-                       border border-[var(--color-selected)] rounded-2xl p-6 shadow-2xl"
+                       border border-[var(--color-selected)] rounded-2xl p-6 shadow-2xl max-h-[85vh] overflow-y-auto"
             role="dialog"
             aria-modal="true"
             aria-label="Detalle del artículo del reglamento"
@@ -308,7 +310,8 @@ export default function ReglamentosPage() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </section>
   );
