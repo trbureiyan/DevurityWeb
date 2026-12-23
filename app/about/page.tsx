@@ -56,7 +56,7 @@ const getTeamMembersCached = unstable_cache(
   ["team-members"],
   {
     tags:       [CACHE_TAGS.team],
-    revalidate: activeTTL(CACHE_TTL.medium),
+    revalidate: activeTTL(CACHE_TTL.team),
   }
 );
 
@@ -74,7 +74,7 @@ async function getTeamMembers(): Promise<TeamMember[]> {
  * Página "Sobre Nosotros" — misión, visión y equipo.
  *
  * Renderiza secciones Hero, Misión, Visión, Team y Founders.
- * Los miembros del equipo se obtienen con caché ISR (1 hora, tag "team").
+ * Los miembros del equipo se obtienen con caché ISR (15 minutos, tag "team").
  *
  * @returns {Promise<JSX.Element>} Página completa de about.
  * @throws Nunca — captura errores internos y retorna array vacío para el equipo.

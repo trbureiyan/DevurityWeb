@@ -94,8 +94,8 @@ Server-side data fetchers wrapping repository calls with Next.js caching strateg
 | Module | Scope / Functionality | Caching Strategy |
 |---|---|---|
 | `landing.ts` | Quick nav, featured projects and gallery preview | Static previews are memoized per request; landing news comes from `lib/data/updates.ts` |
-| `projects.ts` | Project catalog and category filters | `unstable_cache` on `getProjectsCatalog` (21,600s / 6h) |
-| `updates.ts` | News & announcements feed and landing news | `getUpdatesFeed`: 21,600s / 6h; `getLatestNewsForLanding`: 3,600s / 1h. Both use the `updates` tag; development disables time-based expiration via `activeTTL()`. The management client reads fresh data through `GET /api/updates`. |
+| `projects.ts` | Project catalog and category filters | `unstable_cache` on `getProjectsCatalog` (300s / 5 min) |
+| `updates.ts` | News & announcements feed and landing news | `getUpdatesFeed` and `getLatestNewsForLanding`: 300s / 5 min. Both use the `updates` tag and never cache a failed query; development disables time-based expiration via `activeTTL()`. The management client reads fresh data through `GET /api/updates`. |
 | `admin.ts` | Admin dashboard statistics | Dynamic / No cache (real-time query) |
 
 *Note*: `app/page.tsx` explicitly sets `export const dynamic = "force-dynamic"` to guarantee fresh server rendering and avoid build-time database connection locks during production deployment.
