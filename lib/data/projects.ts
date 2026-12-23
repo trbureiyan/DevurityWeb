@@ -32,7 +32,7 @@ const VALID_STAGES: ProjectStage[] = ["incubacion", "desarrollo", "validacion", 
 
 /**
  * Obtiene el catálogo completo de proyectos no archivados desde la BD,
- * con caché ISR (TTL largo = 6h, tag "projects").
+ * con caché ISR (5 minutos, tag "projects").
  *
  * Cada proyecto se transforma a ProjectItem con conversión BigInt → string
  * y validación de stage contra el conjunto permitido.
@@ -64,7 +64,7 @@ export const getProjectsCatalog = unstable_cache(
   ["projects-catalog"],
   {
     tags:       [CACHE_TAGS.projects],
-    revalidate: activeTTL(CACHE_TTL.long),
+    revalidate: activeTTL(CACHE_TTL.content),
   }
 );
 

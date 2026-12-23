@@ -45,13 +45,14 @@ export const getUpdatesFeed = unstable_cache(
       return updates.map(mapToUpdateItem);
     } catch (error) {
       console.error("[getUpdatesFeed] Error fetching updates from DB:", error);
-      return [];
+      // no cachear un fallo como si no hubiera novedades
+      throw error;
     }
   },
   ["updates-feed"],
   {
     tags:       [CACHE_TAGS.updates],
-    revalidate: activeTTL(CACHE_TTL.long),
+    revalidate: activeTTL(CACHE_TTL.content),
   }
 );
 
@@ -69,6 +70,6 @@ export const getLatestNewsForLanding = unstable_cache(
   ["latest-news-landing-v2"],
   {
     tags:       [CACHE_TAGS.updates],
-    revalidate: activeTTL(CACHE_TTL.medium),
+    revalidate: activeTTL(CACHE_TTL.content),
   }
 );

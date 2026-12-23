@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import { useState } from "react";
+import { createPortal } from "react-dom";
+import { useModalDialog } from "@/hooks/useModalDialog";
 
 const faqs = [
   {
@@ -41,50 +43,17 @@ export default function FAQPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [activeFAQ, setActiveFAQ] = useState<{ q: string; a: string } | null>(null);
 
-  const articleRefs = useRef<(HTMLElement | null)[]>([]);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLElement | null>(null);
+  const { dialogRef, triggerRef, onKeyDown } = useModalDialog(modalOpen, closeModal);
 
-  useEffect(() => {
-    if (modalOpen) {
-      dialogRef.current?.focus();
-    } else {
-      triggerRef.current?.focus();
-    }
-  }, [modalOpen]);
-
-  function openModalAt(index: number, faq: { q: string; a: string }, trigger: HTMLElement) {
+  function openModal(faq: { q: string; a: string }, trigger: HTMLElement) {
     triggerRef.current = trigger;
-    const target = articleRefs.current[index];
-
-    if (target) {
-      target.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-
-    setTimeout(() => {
-      setActiveFAQ(faq);
-      setModalOpen(true);
-    }, 300);
+    setActiveFAQ(faq);
+    setModalOpen(true);
   }
 
   function closeModal() {
     setModalOpen(false);
     setActiveFAQ(null);
-  }
-
-  function handleDialogKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
-    if (e.key === "Escape") { closeModal(); return; }
-    if (e.key !== "Tab" || !dialogRef.current) return;
-    const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (e.shiftKey) {
-      if (document.activeElement === first) { e.preventDefault(); last?.focus(); }
-    } else {
-      if (document.activeElement === last) { e.preventDefault(); first?.focus(); }
-    }
   }
 
   return (
@@ -94,12 +63,9 @@ export default function FAQPage() {
       </h1>
 
       <div className="space-y-6">
-        {faqs.map((item, i) => (
+        {faqs.map((item) => (
           <article
             key={item.q}
-            ref={(el) => {
-              articleRefs.current[i] = el;
-            }}
             className="p-6 rounded-lg border border-[var(--color-selected)] bg-[var(--placeholder)]/15
             transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02]
             hover:shadow-[0_0_15px_var(--color-variable-collection-botones)]"
@@ -111,7 +77,7 @@ export default function FAQPage() {
             </p>
 
             <button
-              onClick={(e) => openModalAt(i, item, e.currentTarget)}
+              onClick={(e) => openModal(item, e.currentTarget)}
               className="mt-3 px-3 py-1 rounded-md border border-[var(--color-variable-collection-botones)]
               bg-[var(--placeholder)]/10 hover:bg-[var(--placeholder)]/20 transition"
             >
@@ -125,27 +91,26 @@ export default function FAQPage() {
         Si no encuentras tu respuesta, consulta directamente con el coordinador del semillero.
       </footer>
 
-      {modalOpen && activeFAQ && (
+      {/* en body: la animación de la sección atraparía el fixed */}
+      {modalOpen && activeFAQ && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
+          {/* solo para el puntero: con teclado se cierra con Esc o "Cerrar" */}
           <div
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-            role="button"
-            tabIndex={0}
-            aria-label="Cerrar modal"
+            aria-hidden="true"
             onClick={closeModal}
-            onKeyDown={(e) => e.key === "Enter" && closeModal()}
           />
 
           <div
             ref={dialogRef}
             className="relative z-10 max-w-3xl w-full bg-[var(--variable-collection-placeholder)]/95
-                       border border-[var(--color-selected)] rounded-2xl p-6 shadow-2xl"
+                       border border-[var(--color-selected)] rounded-2xl p-6 shadow-2xl max-h-[85vh] overflow-y-auto overscroll-contain"
             role="dialog"
             aria-modal="true"
             aria-label="Detalle de pregunta frecuente"
             tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
-            onKeyDown={handleDialogKeyDown}
+            onKeyDown={onKeyDown}
           >
             <h2 className="text-xl font-orbitron">{activeFAQ.q}</h2>
 
@@ -163,7 +128,8 @@ export default function FAQPage() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </section>
   );

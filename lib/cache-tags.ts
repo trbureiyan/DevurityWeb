@@ -8,8 +8,8 @@ export const CACHE_TAGS = {
 
 // TTLs estándar del proyecto (en segundos).
 export const CACHE_TTL = {
-  medium: 60 * 60,      // 1 hora
-  long:   60 * 60 * 6,  // 6 horas
+  content: 60 * 5,   // proyectos y novedades: 5 minutos
+  team:    60 * 15,  // listado del equipo: 15 minutos
 } as const;
 
 /**
@@ -19,7 +19,7 @@ export const CACHE_TTL = {
  *
  * En producción/test retorna el `ttl` recibido intacto.
  *
- * @param ttl - Tiempo de vida en segundos (ej. CACHE_TTL.medium = 3600).
+ * @param ttl - Tiempo de vida en segundos (ej. CACHE_TTL.content = 300).
  * @returns `false` en desarrollo, el valor `ttl` original en otros entornos.
  * @throws Nunca — siempre retorna un valor válido para `unstable_cache`.
  */

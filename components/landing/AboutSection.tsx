@@ -56,10 +56,10 @@ export default function AboutSection() {
             <h3 className="font-orbitron font-extrabold text-3xl md:text-[32px] tracking-[0.08em] uppercase">
               Ciberseguridad en Acción
             </h3>
-            <p className="font-ubuntu italic text-base md:text-lg text-white/80 text-right">
+            <p className="font-ubuntu italic text-base md:text-lg text-white/80 md:text-right">
               La seguridad no es opcional, es el núcleo de la innovación
             </p>
-            <p className="font-ubuntu text-lg leading-relaxed text-white/90 text-right">
+            <p className="font-ubuntu text-lg leading-relaxed text-white/90 md:text-right">
               Nuestra rama dedicada a la ciberseguridad en todas sus dimensiones, desarrollo seguro, auditorías, honeypots y estrategias ofensivas o preventivas, formando proyectos y profesionales capaces de anticipar y resistir amenazas.
             </p>
           </div>
