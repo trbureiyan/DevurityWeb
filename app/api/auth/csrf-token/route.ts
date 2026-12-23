@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { csrfAdapter } from "@/lib/csrf";
+import { logger } from "@/lib/logger";
 
 export async function GET(request: NextRequest) {
   try {
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest) {
       },
     );
   } catch (error) {
-    console.error("Error generando token CSRF:", error);
+    logger.error("Error generando token CSRF", error);
     return NextResponse.json(
       {
         error: "Error interno del servidor",

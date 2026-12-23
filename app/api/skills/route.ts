@@ -3,13 +3,15 @@ import {
   getAllSkills,
   createSkill,
 } from "@/repositories/skills/skills.repositories";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
+import { logger } from "@/lib/logger";
 
 export async function GET(_request: NextRequest) {
   try {
     const skills = await getAllSkills();
     return NextResponse.json({ success: true, data: skills });
   } catch (error) {
-    console.error("Error fetching skills:", error);
+    logger.error("Error fetching skills", error);
     return NextResponse.json(
       { success: false, error: "Failed to fetch skills" },
       { status: 500 },
@@ -18,6 +20,9 @@ export async function GET(_request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const rejection = await rejectUnlessAdmin(request);
+  if (rejection) return rejection;
+
   try {
     const body = await request.json();
     const { name } = body;
@@ -35,7 +40,7 @@ export async function POST(request: NextRequest) {
       { status: 201 },
     );
   } catch (error) {
-    console.error("Error creating skill:", error);
+    logger.error("Error creating skill", error);
 
     if ((error as { code?: string }).code === "P2002") {
       return NextResponse.json(

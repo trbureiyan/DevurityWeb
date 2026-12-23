@@ -8,6 +8,7 @@ import { extractTokenFromCookies, validateAuthToken } from "@/lib/auth/utils";
 import { revalidateTag } from "next/cache";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { validateHref } from "@/lib/utils/url";
+import { logger } from "@/lib/logger";
 
 interface RouteParams {
   params: Promise<{
@@ -59,7 +60,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ success: false, error: "Acceso restringido" }, { status: 403 });
     }
   } catch (error) {
-    console.error("[PUT /api/updates/[id]] Error de autenticación:", error);
+    logger.error("[PUT /api/updates/[id]] Error de autenticación", error);
     return NextResponse.json({ success: false, error: "Sesión inválida" }, { status: 401 });
   }
 
@@ -137,7 +138,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       data: mapUpdateToUpdateItem(updated),
     });
   } catch (error) {
-    console.error("[PUT /api/updates/[id]] Error al actualizar:", error);
+    logger.error("[PUT /api/updates/[id]] Error al actualizar", error);
     return NextResponse.json(
       { success: false, error: "Error interno del servidor al actualizar" },
       { status: 500 }
@@ -158,7 +159,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ success: false, error: "Acceso restringido" }, { status: 403 });
     }
   } catch (error) {
-    console.error("[DELETE /api/updates/[id]] Error de autenticación:", error);
+    logger.error("[DELETE /api/updates/[id]] Error de autenticación", error);
     return NextResponse.json({ success: false, error: "Sesión inválida" }, { status: 401 });
   }
 
@@ -192,7 +193,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
       message: "Actualización archivada correctamente",
     });
   } catch (error) {
-    console.error("[DELETE /api/updates/[id]] Error al eliminar:", error);
+    logger.error("[DELETE /api/updates/[id]] Error al eliminar", error);
     return NextResponse.json(
       { success: false, error: "Error interno del servidor al eliminar la actualización" },
       { status: 500 }

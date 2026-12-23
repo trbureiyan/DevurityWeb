@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { validateToken } from "@/lib/jwt";
+import { validateAuthToken } from "@/lib/auth/utils";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { 
   findByIdWithFullProfile, 
@@ -8,6 +8,7 @@ import {
   findByIdWithRole,
   findByUsername
 } from "@/repositories/users/users.repositories";
+import { logger } from "@/lib/logger";
 
 export async function GET(
   request: NextRequest,
@@ -36,28 +37,29 @@ export async function GET(
       );
     }
 
-    // Validar token
-    const _decoded = (await validateToken(token)) as { sub: string };
+    // Solo un token de sesión (con subject) autentica; los de registro o
+    // recuperación de contraseña van firmados con el mismo secreto.
+    let viewerId: string;
+    try {
+      ({ sub: viewerId } = await validateAuthToken(token));
+    } catch {
+      return NextResponse.json({ error: "Token inválido o expirado" }, { status: 401 });
+    }
 
     // Intentar obtener usuario (primero por ID, luego por username si falla)
     let user = null;
     
     // Verificar si el parámetro es un número (ID) o un string (username)
     const isNumericId = /^\d+$/.test(id);
-    console.log(`[API] Buscando usuario con parámetro: ${id}, es numérico: ${isNumericId}`);
     
     if (isNumericId) {
       user = await findByIdWithFullProfile(id);
-      console.log(`[API] Usuario encontrado por ID:`, user ? "Sí" : "No");
     } else {
       // Intentar buscar por username
-      console.log(`[API] Buscando por username: ${id}`);
       const userByUsername = await findByUsername(id);
-      console.log(`[API] Usuario encontrado por username:`, userByUsername ? "Sí" : "No");
       if (userByUsername) {
         // Si encontramos el usuario por username, obtener su perfil completo
         user = await findByIdWithFullProfile(userByUsername.id.toString());
-        console.log(`[API] Perfil completo obtenido:`, user ? "Sí" : "No");
       }
     }
 
@@ -70,6 +72,13 @@ export async function GET(
 
     if (!user.is_active) {
       return NextResponse.json({ error: "Cuenta inactiva" }, { status: 403 });
+    }
+
+    // Los correos son solo para su dueño y para un admin
+    let seesEmails = viewerId === user.id.toString();
+    if (!seesEmails) {
+      const viewer = await findByIdWithRole(viewerId);
+      seesEmails = viewer?.is_active === true && viewer.roles.name === "admin";
     }
 
     // Extraer skills del usuario
@@ -92,10 +101,10 @@ export async function GET(
       id: user.id.toString(),
       name: user.name,
       last_name: user.last_name,
-      email: user.email,
-      username: user.username || user.email.split("@")[0],
+      email: seesEmails ? user.email : "",
+      username: user.username || (seesEmails ? user.email.split("@")[0] : ""),
       username_last_changed: user.username_last_changed?.toISOString() || null,
-      personal_email: user.personal_email || null,
+      personal_email: seesEmails ? user.personal_email || null : null,
       role: user.roles?.name || "Member",
       motivation: user.motivation || "",
       bio: user.motivation || "", // Mapping motivation to bio
@@ -120,7 +129,7 @@ export async function GET(
     // Retornar datos directamente (sin envolver en "user") para compatibilidad con el frontend
     return NextResponse.json(userData);
   } catch (error) {
-    console.error("Error obteniendo datos del usuario:", error);
+    logger.error("Error obteniendo datos del usuario", error);
 
     if (error instanceof Error) {
       if (
@@ -170,15 +179,17 @@ export async function PUT(
       );
     }
 
-    // Validar token
-    const decoded = (await validateToken(token)) as { sub: string };
-    const authenticatedUserId = decoded.sub;
+    // Validar token de sesión
+    let authenticatedUserId: string;
+    try {
+      ({ sub: authenticatedUserId } = await validateAuthToken(token));
+    } catch {
+      return NextResponse.json({ error: "Token inválido o expirado" }, { status: 401 });
+    }
 
     // Resolver el ID del perfil a actualizar (puede ser username o ID numérico)
     let targetUserId: string;
     const isNumericId = /^\d+$/.test(id);
-    
-    console.log(`[API PUT] Authenticated user: ${authenticatedUserId}, Target: ${id} (numeric: ${isNumericId})`);
     
     if (isNumericId) {
       targetUserId = id;
@@ -194,28 +205,20 @@ export async function PUT(
       targetUserId = userByUsername.id.toString();
     }
 
-    console.log(`[API PUT] Resolved target user ID: ${targetUserId}`);
-
     // Verificar que el usuario autenticado está actualizando su propio perfil o es admin
     if (authenticatedUserId !== targetUserId) {
       const currentUser = await findByIdWithRole(authenticatedUserId);
       
       if (!currentUser || currentUser.roles.name !== "admin") {
-        console.log(`[API PUT] Authorization failed: User ${authenticatedUserId} cannot edit profile ${targetUserId}`);
         return NextResponse.json(
           { error: "No autorizado para modificar este perfil" },
           { status: 403 }
         );
       }
-      console.log(`[API PUT] Admin ${authenticatedUserId} editing profile ${targetUserId}`);
-    } else {
-      console.log(`[API PUT] User editing own profile: ${authenticatedUserId}`);
     }
 
     // Obtener datos del body
     const body = await request.json();
-
-    console.log("[API PUT /users/[id]] Updating profile for user:", targetUserId, "with data:", body);
 
     // Actualizar perfil usando el repositorio
     try {
@@ -235,7 +238,7 @@ export async function PUT(
     }
     // Debugging info
   } catch (error) {
-    console.error("Error actualizando perfil del usuario:", error);
+    logger.error("Error actualizando perfil del usuario", error);
 
     if (error instanceof Error) {
       // Errores de validación específicos

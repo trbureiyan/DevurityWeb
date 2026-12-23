@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { validateToken } from "@/lib/jwt";
+import { validateAuthToken } from "@/lib/auth/utils";
 import { findByUsername } from "@/repositories/users/users.repositories";
+import { logger } from "@/lib/logger";
 
 // Modulo API para obtener usuario por username
 
@@ -32,8 +33,12 @@ export async function GET(
       );
     }
 
-    // Validar token
-    await validateToken(token);
+    // Validar token de sesión
+    try {
+      await validateAuthToken(token);
+    } catch {
+      return NextResponse.json({ error: "Token inválido o expirado" }, { status: 401 });
+    }
 
     // Eliminar @ si viene en el username
     const cleanUsername = username.startsWith("@") ? username.slice(1) : username;
@@ -60,7 +65,7 @@ export async function GET(
       last_name: user.last_name,
     });
   } catch (error) {
-    console.error("Error obteniendo usuario por username:", error);
+    logger.error("Error obteniendo usuario por username", error);
 
     if (error instanceof Error) {
       if (

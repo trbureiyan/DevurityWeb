@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateToken } from "@/lib/jwt";
 import { findByIdWithRole } from "@/repositories/users/users.repositories";
+import { logger } from "@/lib/logger";
 
 export async function GET(request: NextRequest) {
   try {
@@ -29,7 +30,7 @@ export async function GET(request: NextRequest) {
       userId: user.id.toString(),
     });
   } catch (error) {
-    console.error("Error verificando si es admin:", error);
+    logger.error("Error verificando si es admin", error);
     return NextResponse.json({ isAdmin: false }, { status: 200 });
   }
 }

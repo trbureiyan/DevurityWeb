@@ -110,7 +110,7 @@ export function useProjects(initialData: ProjectItem[] = []) {
 
     const result = await res.json();
     if (!result.success) {
-      throw new Error(result.error || "Error al eliminar el proyecto del servidor");
+      throw new Error(result.error || "Error al archivar el proyecto");
     }
 
     setAllProjects((prev) => prev.filter((p) => p.id !== id));

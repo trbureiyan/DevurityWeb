@@ -5,6 +5,7 @@ import { revalidateTag } from "next/cache";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import type { ProjectStage } from "@/hooks/useProjects";
 import { validateHref } from "@/lib/utils/url";
+import { logger } from "@/lib/logger";
 
 const VALID_STAGES = ["incubacion", "desarrollo", "validacion", "produccion", "experimentacion", "pausa"];
 
@@ -50,7 +51,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "Acceso restringido" }, { status: 403 });
     }
   } catch (error) {
-    console.error("[POST /api/projects] Error de autenticación:", error);
+    logger.error("[POST /api/projects] Error de autenticación", error);
     return NextResponse.json({ success: false, error: "Sesión inválida" }, { status: 401 });
   }
 
@@ -106,7 +107,7 @@ export async function POST(request: NextRequest) {
       { status: 201 }
     );
   } catch (error) {
-    console.error("[POST /api/projects] Error al crear proyecto:", error);
+    logger.error("[POST /api/projects] Error al crear proyecto", error);
     return NextResponse.json(
       { success: false, error: "Error interno del servidor al crear el proyecto" },
       { status: 500 }

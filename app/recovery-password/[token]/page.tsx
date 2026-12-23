@@ -2,6 +2,7 @@
 
 import React, { useState, use } from "react";
 import Link from "next/link";
+import { isValidPassword } from "@/lib/regex";
 
 export default function RecoveryPasswordPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
@@ -21,8 +22,8 @@ function RecoveryForm({ token }: { token: string }) {
     setError(null);
     setSuccess(null);
 
-    if (password.length < 6) {
-      setError("La contraseña debe tener al menos 6 caracteres");
+    if (!isValidPassword(password)) {
+      setError("La contraseña debe tener mínimo 8 caracteres, con mayúscula, minúscula, número y símbolo");
       return;
     }
     if (password !== confirm) {

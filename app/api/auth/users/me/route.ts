@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateToken } from "@/lib/jwt";
 import { findByIdWithSkills } from "@/repositories/users/users.repositories";
+import { logger } from "@/lib/logger";
 
 export async function GET(request: NextRequest) {
   try {
@@ -60,7 +61,7 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error("Error obteniendo datos del usuario:", error);
+    logger.error("Error obteniendo datos del usuario", error);
 
     if (error instanceof Error) {
       if (

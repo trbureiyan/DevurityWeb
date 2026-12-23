@@ -4,7 +4,10 @@ import { errorRequest } from "@/lib/error";
 import { logger } from "@/lib/logger";
 import { randomUUID } from "crypto";
 import { Prisma } from "@/lib/generated/prisma";
-import { JsonWebTokenError, TokenExpiredError, NotBeforeError } from "jsonwebtoken";
+import jwt from "jsonwebtoken";
+
+// Importación por defecto: el ejecutor de pruebas no ve las exportaciones con nombre de este paquete CommonJS
+const { JsonWebTokenError, TokenExpiredError, NotBeforeError } = jwt;
 import {
   createUser,
   existUserByEmail,
@@ -84,6 +87,17 @@ function validateTokenPayload(payload: unknown, requestId: string): payload is T
   return true;
 }
 
+// Una caida de la base no puede presentarse como enlace invalido ni como error del formulario
+function databaseUnavailable(requestId: string, error: unknown) {
+  logger.error(`[${requestId}] Database unavailable - status: 503`, error);
+  return new Response(
+    JSON.stringify(
+      errorRequest("registro", "El servidor no está disponible. Intenta de nuevo en un momento."),
+    ),
+    { status: 503, headers: { "Content-Type": "application/json" } },
+  );
+}
+
 export async function GET(req: NextRequest, { params }: Params) {
   const requestId = req.headers.get("x-request-id") || randomUUID();
   const startTime = Date.now();
@@ -121,7 +135,14 @@ export async function GET(req: NextRequest, { params }: Params) {
       );
     }
     
-    if (await existUserByEmail(email)) {
+    let registered: boolean;
+    try {
+      registered = await existUserByEmail(email);
+    } catch (error) {
+      return databaseUnavailable(requestId, error);
+    }
+
+    if (registered) {
       logger.warn(`[${requestId}] User already exists`, { status: 409 });
       return new Response(
         JSON.stringify(
@@ -423,18 +444,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       );
     }
   } catch (error) {
-    const skillValidationTime = Date.now() - skillValidationStart;
-    const errorName = error instanceof Error ? error.name : "Unknown";
-    logger.error(`[${requestId}] Error validating skills - status: 500, error: ${errorName}, duration: ${skillValidationTime}ms`, error);
-    return new Response(
-      JSON.stringify(
-        errorRequest("habilidades", "Error al validar las habilidades")
-      ),
-      {
-        status: 500,
-        headers: { "Content-Type": "application/json" },
-      },
-    );
+    return databaseUnavailable(requestId, error);
   }
 
   // Validaciones
@@ -473,7 +483,12 @@ export async function POST(req: NextRequest, { params }: Params) {
   const normalizedProgram = program.trim();
 
   const programExistsStart = Date.now();
-  const programFound = await programExists(normalizedProgram);
+  let programFound: boolean;
+  try {
+    programFound = await programExists(normalizedProgram);
+  } catch (error) {
+    return databaseUnavailable(requestId, error);
+  }
   const programExistsTime = Date.now() - programExistsStart;
   
   logger.debug(`[${requestId}] Program validation - found: ${programFound}, duration: ${programExistsTime}ms`);
@@ -573,18 +588,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       );
     }
   } catch (error) {
-    const existUserTime = Date.now() - existUserStart;
-    const errorName = error instanceof Error ? error.name : "Unknown";
-    logger.error(`[${requestId}] Error checking existing user - status: 500, error: ${errorName}, duration: ${existUserTime}ms`, error);
-    return new Response(
-      JSON.stringify(
-        errorRequest("registro", "Error al verificar usuario existente"),
-      ),
-      {
-        status: 500,
-        headers: { "Content-Type": "application/json" },
-      },
-    );
+    return databaseUnavailable(requestId, error);
   }
 
   // Crear usuario
@@ -630,19 +634,17 @@ export async function POST(req: NextRequest, { params }: Params) {
     const createUserTime = Date.now() - createUserStart;
     const totalDuration = Date.now() - startTime;
     const errorName = e instanceof Error ? e.name : "Unknown";
-    const errorMessage = e instanceof Error ? e.message : "Unknown error";
     
     // Manejo específico de errores Prisma
     if (e instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(`[${requestId}] Prisma error creating user - code: ${e.code}, status: 409, createUserTime: ${createUserTime}ms`, e);
+      logger.error(`[${requestId}] Prisma error creating user - code: ${e.code}, createUserTime: ${createUserTime}ms`, e);
       
-      // P2002: Unique constraint violation
-      if (e.code === "P2002") {
-        const field = (e.meta?.target as string[])?.join(", ") || "campo";
+      // P2002 solo significa "correo repetido" si el choque es en el correo;
+      // sobre otro campo (p. ej. la secuencia de ids) es un fallo del servidor
+      const target = (e.meta?.target as string[] | undefined) ?? [];
+      if (e.code === "P2002" && target.includes("email")) {
         return new Response(
-          JSON.stringify(
-            errorRequest("registro", `Ya existe un usuario con este ${field}.`),
-          ),
+          JSON.stringify(errorRequest("registro", "Ya existe un usuario con este correo.")),
           { status: 409, headers: { "Content-Type": "application/json" } },
         );
       }
@@ -658,7 +660,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       }
     }
     
-    logger.error(`[${requestId}] Error creating user - status: 500, error: ${errorName}, message: ${errorMessage}, createUserTime: ${createUserTime}ms, totalDuration: ${totalDuration}ms`, e);
+    logger.error(`[${requestId}] Error creating user - status: 500, error: ${errorName}, createUserTime: ${createUserTime}ms, totalDuration: ${totalDuration}ms`, e);
 
     return new Response(
       JSON.stringify(

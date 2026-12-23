@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminUsersPaginated } from "@/repositories/admin/users.repositories";
+import { logger } from "@/lib/logger";
 
 export async function GET(request: NextRequest) {
     try {
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
 
         return NextResponse.json(result);
     } catch (error) {
-        console.error("Error fetching admin users:", error);
+        logger.error("Error fetching admin users", error);
         return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }

@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import prisma from "@/lib/postgresDriver";
 import { extractTokenFromCookies } from "@/lib/auth/utils";
 import { verifyJwtPayload } from "@/lib/auth/jwt-edge";
+import { logger } from "@/lib/logger";
 
 // Tiempo de expiración del QR en minutos (configurable)
 const QR_EXPIRATION_MINUTES = 2;
@@ -121,7 +122,7 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error("Error al generar QR dinámico:", error);
+    logger.error("Error al generar QR dinámico", error);
     return NextResponse.json(
       { error: "Error interno del servidor" },
       { status: 500 },

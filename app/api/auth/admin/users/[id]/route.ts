@@ -5,9 +5,11 @@ import {
   findById,
 } from "@/repositories/users/users.repositories";
 import { EmailOptions, sendEmail } from "@/lib/email";
+import { appUrl } from "@/lib/utils/app-url";
 import { errorRequest } from "@/lib/error";
 import { extractTokenFromCookies } from "@/lib/auth/utils";
 import { verifyJwtPayload } from "@/lib/auth/jwt-edge";
+import { logger } from "@/lib/logger";
 
 async function requireAdmin(request: NextRequest): Promise<NextResponse | null> {
   const token = extractTokenFromCookies(request);
@@ -82,7 +84,7 @@ export async function PUT(
       const emailToSent: EmailOptions = {
         to: user.email,
         subject: "Bienvenido a devurity",
-        htmlBody: emailTemplate,
+        htmlBody: emailTemplate(appUrl(request)),
       };
       const isSent = await sendEmail(emailToSent);
 
@@ -115,7 +117,7 @@ export async function PUT(
       );
     }
   } catch (error) {
-    console.error("Error approving user:", error);
+    logger.error("Error approving user", error);
     return NextResponse.json(
       {
         success: false,
@@ -164,7 +166,7 @@ export async function DELETE(
       );
     }
   } catch (error) {
-    console.error("Error rejecting user:", error);
+    logger.error("Error rejecting user", error);
     return NextResponse.json(
       {
         success: false,
@@ -215,7 +217,7 @@ export async function GET(
       data: serializedUser,
     });
   } catch (error) {
-    console.error("Error fetching user:", error);
+    logger.error("Error fetching user", error);
     return NextResponse.json(
       {
         success: false,
@@ -226,7 +228,7 @@ export async function GET(
   }
 }
 
-const emailTemplate = `
+const emailTemplate = (baseUrl: string) => `
   <!DOCTYPE html>
   <html lang="es">
   <head>
@@ -332,7 +334,7 @@ const emailTemplate = `
       <p><span class="success-icon">✓</span> Tu cuenta ha sido activada exitosamente</p>
 
       <p style="text-align: center;">
-        <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://devurity.com'}/auth/login" class="cta-button">Iniciar Sesión</a>
+        <a href="${baseUrl}/auth/login" class="cta-button">Iniciar Sesión</a>
       </p>
 
 

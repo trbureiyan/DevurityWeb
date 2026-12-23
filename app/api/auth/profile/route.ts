@@ -1,5 +1,6 @@
 import { validateToken } from "@/lib/jwt";
 import { findByIdWithRole } from "@/repositories/users/users.repositories";
+import { logger } from "@/lib/logger";
 
 export async function GET(request: Request) {
   try {
@@ -62,7 +63,7 @@ export async function GET(request: Request) {
       },
     );
   } catch (error) {
-    console.error("Error en endpoint /me:", error);
+    logger.error("Error en endpoint /me", error);
 
     if (error instanceof Error) {
       if (

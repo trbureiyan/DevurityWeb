@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="Licencia"></a>
-  <img src="https://img.shields.io/badge/status-active-brightgreen" alt="Estado">
+  <img src="https://img.shields.io/badge/status-en_desarrollo-orange" alt="Estado: en desarrollo">
   <img src="https://img.shields.io/badge/Next.js-15-black" alt="Next.js">
   <img src="https://img.shields.io/badge/TypeScript-strict-blue" alt="TypeScript">
 </p>
@@ -91,11 +91,20 @@ cd DevurityWeb
 corepack enable
 pnpm install
 cp .env.example .env
-pnpm exec prisma db push
+pnpm exec prisma migrate dev
+pnpm run db:seed
 pnpm run dev
 ```
 
-Requiere Node 18+, pnpm y una instancia de PostgreSQL. El proyecto usa pnpm con lockfile versionado para builds deterministas; npm no es compatible.
+Si ya tenías una base local creada con `db push`, antes de `migrate dev` márcala como migrada una sola vez con `pnpm exec prisma migrate resolve --applied 20261223000000_init`.
+
+El seed carga roles, habilidades, programas y proyectos; sin roles no se puede completar un registro. El build no lo ejecuta, así que en una base nueva desplegada también hay que correrlo una vez. El seed no crea ningún administrador: regístrate y activa esa cuenta a mano:
+
+```sql
+update users set is_active = true, role_id = (select id from roles where name = 'admin') where email = 'tu-correo';
+```
+
+Requiere Node 24.22.1, pnpm 12.15.0 y una instancia de PostgreSQL. El proyecto usa pnpm con lockfile versionado para builds deterministas; npm no es compatible.
 
 > [!NOTE]
 > Si vienes de una configuración con npm, ejecuta `node scripts/migrate.mjs` para limpiar artefactos antiguos y sincronizar con pnpm.
@@ -143,8 +152,6 @@ Convenciones: conventional commits, ESLint + TypeScript estricto, pruebas donde 
 ## ⬡ El equipo
 
 - **[Brayan Toro Bustos](https://github.com/trbureiyan)**
-- **[Alexander Lozada Caviedes](https://www.arekkazu.top/)**
-- **Manuel Felipe Rojas Yasno**
 - **[Juan Camilo Mora Castañeda](https://github.com/JucaMora7)**
 
 ---

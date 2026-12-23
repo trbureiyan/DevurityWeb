@@ -85,8 +85,11 @@ export const logger = {
     
     if (isProduction) {
       // En producción, solo loguear mensaje genérico y tipo de error
+      // Nombre y codigo bastan para diagnosticar; el mensaje puede traer datos de la consulta
       const errorType = error instanceof Error ? error.name : "Unknown";
-      console.error(`[ERROR] ${sanitized} - Type: ${errorType}`);
+      const { code, errorCode } = (error ?? {}) as { code?: string; errorCode?: string };
+      const detail = code ?? errorCode;
+      console.error(`[ERROR] ${sanitized} - Type: ${errorType}${detail ? ` (${detail})` : ""}`);
     } else {
       // En desarrollo, mostrar todo para debugging
       console.error(`[ERROR] ${message}`, error);
