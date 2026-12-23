@@ -2,8 +2,6 @@ import { test } from "node:test";
 import { strictEqual, ok } from "node:assert/strict";
 import { NextRequest } from "next/server";
 
-let deletedProjectRelationId: bigint | null = null;
-
 // 1. Mock global prisma before importing the routes
 const mockPrisma = {
   projects: {
@@ -69,17 +67,6 @@ const mockPrisma = {
         created_at: new Date("2026-07-30T12:00:00.000Z"),
         updated_at: new Date("2026-07-30T12:00:00.000Z"),
       };
-    },
-    delete: async ({ where }: { where: Record<string, unknown> }) => {
-      return {
-        id: where.id as bigint,
-      };
-    },
-  },
-  user_projects: {
-    deleteMany: async ({ where }: { where: { project_id: bigint } }) => {
-      deletedProjectRelationId = where.project_id;
-      return { count: 1 };
     },
   },
 };
@@ -322,7 +309,7 @@ test("Projects API Route - DELETE /api/projects/[id]", async (t) => {
     strictEqual(res.status, 404);
   });
 
-  await t.test("Succeeds deleting project when authenticated as admin", async () => {
+  await t.test("Succeeds archiving project when authenticated as admin", async () => {
     const token = await generateToken({ sub: "1", role: "admin" });
     const req = new NextRequest("http://localhost/api/projects/test-project", {
       method: "DELETE",
@@ -335,7 +322,6 @@ test("Projects API Route - DELETE /api/projects/[id]", async (t) => {
     strictEqual(res.status, 200);
     const body = await res.json();
     strictEqual(body.success, true);
-    strictEqual(body.message, "Proyecto eliminado permanentemente con éxito");
-    strictEqual(deletedProjectRelationId, 99n);
+    strictEqual(body.message, "Proyecto archivado con éxito");
   });
 });
