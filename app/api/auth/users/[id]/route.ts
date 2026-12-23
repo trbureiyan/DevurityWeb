@@ -39,8 +39,9 @@ export async function GET(
 
     // Solo un token de sesión (con subject) autentica; los de registro o
     // recuperación de contraseña van firmados con el mismo secreto.
+    let viewerId: string;
     try {
-      await validateAuthToken(token);
+      ({ sub: viewerId } = await validateAuthToken(token));
     } catch {
       return NextResponse.json({ error: "Token inválido o expirado" }, { status: 401 });
     }
@@ -73,6 +74,13 @@ export async function GET(
       return NextResponse.json({ error: "Cuenta inactiva" }, { status: 403 });
     }
 
+    // Los correos son solo para su dueño y para un admin
+    let seesEmails = viewerId === user.id.toString();
+    if (!seesEmails) {
+      const viewer = await findByIdWithRole(viewerId);
+      seesEmails = viewer?.is_active === true && viewer.roles.name === "admin";
+    }
+
     // Extraer skills del usuario
     const skills = user.user_skills
       .map((userSkill) => userSkill.skills?.name)
@@ -93,10 +101,10 @@ export async function GET(
       id: user.id.toString(),
       name: user.name,
       last_name: user.last_name,
-      email: user.email,
-      username: user.username || user.email.split("@")[0],
+      email: seesEmails ? user.email : "",
+      username: user.username || (seesEmails ? user.email.split("@")[0] : ""),
       username_last_changed: user.username_last_changed?.toISOString() || null,
-      personal_email: user.personal_email || null,
+      personal_email: seesEmails ? user.personal_email || null : null,
       role: user.roles?.name || "Member",
       motivation: user.motivation || "",
       bio: user.motivation || "", // Mapping motivation to bio
