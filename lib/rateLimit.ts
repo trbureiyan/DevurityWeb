@@ -47,7 +47,11 @@ export function getClientIp(request: Request): string {
 
 /** `a+b@dominio` llega al mismo buzón que `a@dominio`: para contar envíos son uno. */
 export function mailbox(email: string): string {
-  return email.trim().toLowerCase().replace(/\+[^@]*(?=@)/, "");
+  const value = email.trim().toLowerCase();
+  // sin regex: llega texto sin validar y una repetición de "+" lo volvería cuadrático
+  const at = value.lastIndexOf("@");
+  const plus = value.indexOf("+");
+  return plus >= 0 && plus < at ? value.slice(0, plus) + value.slice(at) : value;
 }
 
 /**

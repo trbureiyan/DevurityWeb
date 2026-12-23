@@ -191,3 +191,12 @@ test("what is stored names no mail or address", async () => {
   const stored = [...rows.keys()].join(" ");
   ok(rows.size === 4 && !stored.includes("victima") && !stored.includes("10.0.4.1"), stored);
 });
+
+test("an address made of plus signs is normalized in linear time", async () => {
+  const { mailbox } = await import("../lib/rateLimit");
+  strictEqual(mailbox(" A+x+y@Usco.edu.co "), "a@usco.edu.co");
+  strictEqual(mailbox("sin-arroba+x"), "sin-arroba+x");
+  const started = performance.now();
+  mailbox("+".repeat(100_000));
+  ok(performance.now() - started < 200, `${performance.now() - started} ms`);
+});
