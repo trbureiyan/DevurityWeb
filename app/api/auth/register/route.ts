@@ -66,7 +66,7 @@ export async function POST(request: Request) {
   }
 
   // cada registro manda un correo: sin tope se puede agotar la cuota de envío
-  const blockedUntil = await consume(["register-email", mailbox(normalizedEmail)], ["register-ip", getClientIp(request)]);
+  const { blockedUntil } = await consume(["register-ip", getClientIp(request)], ["register-email", mailbox(normalizedEmail)]);
   if (blockedUntil) {
     const { message, headers } = tooManyAttempts(blockedUntil);
     return new Response(JSON.stringify({ message }), { status: 429, headers });

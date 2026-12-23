@@ -19,15 +19,17 @@ export async function countAttempt(key: string, resetAt: Date, now: Date) {
   return row;
 }
 
-export async function releaseAttempt(key: string) {
+/** Devuelve un intento, solo si el contador sigue en la ventana que acaba en `resetAt`. */
+export async function releaseAttempt(key: string, resetAt: Date) {
   await prisma.rate_limits.updateMany({
-    where: { key, count: { gt: 0 } },
+    where: { key, reset_at: resetAt, count: { gt: 0 } },
     data: { count: { decrement: 1 } },
   });
 }
 
-export async function deleteCounter(key: string) {
-  await prisma.rate_limits.deleteMany({ where: { key } });
+/** Borra el contador, solo si sigue en la ventana que acaba en `resetAt`. */
+export async function deleteCounter(key: string, resetAt: Date) {
+  await prisma.rate_limits.deleteMany({ where: { key, reset_at: resetAt } });
 }
 
 export async function deleteExpiredCounters(now: Date) {

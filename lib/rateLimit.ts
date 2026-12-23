@@ -54,39 +54,70 @@ export function mailbox(email: string): string {
   return plus >= 0 && plus < at ? value.slice(0, plus) + value.slice(at) : value;
 }
 
+/** Un intento ya contado, atado a la ventana en la que se contó. */
+export type Hold = { key: string; resetAt: Date };
+
+export type Admission = {
+  /** `null` si puede seguir, o cuándo se libera el contador agotado. */
+  blockedUntil: number | null;
+  /** Lo que se contó, en el orden de los contadores; vacío donde no se pudo contar. */
+  holds: Hold[];
+};
+
 /**
  * Suma un intento a cada contador, en orden, y se detiene en el primero que ya
- * no admite más, para no gastarle cupo a los siguientes.
+ * no admite más. Una petición rechazada devuelve lo que sumó en los anteriores,
+ * así no gasta cupos ajenos. El tope de la red va primero: si la rechaza, el
+ * del correo o la cuenta ni se toca.
+ *
+ * Entre sumar y devolver, otra petición simultánea puede ver un intento de más:
+ * el margen se equivoca rechazando, nunca admitiendo de más.
  *
  * Si la base falla deja pasar: el límite no puede tumbar el acceso.
- *
- * @returns `null` si puede seguir, o cuándo se libera el contador agotado.
  */
-export async function consume(...counters: Counter[]): Promise<number | null> {
+export async function consume(...counters: Counter[]): Promise<Admission> {
+  const holds: Hold[] = [];
+  let blockedUntil: number | null = null;
+
   try {
     const now = new Date();
     if (Math.random() < PURGE_CHANCE) await deleteExpiredCounters(now);
 
     for (const counter of counters) {
       const { max, windowMs } = LIMITS[counter[0]];
-      const row = await countAttempt(counterKey(counter), new Date(now.getTime() + windowMs), now);
-      if (row.count > max) return row.reset_at.getTime();
+      const key = counterKey(counter);
+      const row = await countAttempt(key, new Date(now.getTime() + windowMs), now);
+      if (row.count > max) {
+        blockedUntil = row.reset_at.getTime();
+        break;
+      }
+      holds.push({ key, resetAt: row.reset_at });
     }
   } catch (error) {
     logger.error("[rateLimit] no se pudo contar el intento", error);
   }
-  return null;
+
+  if (blockedUntil === null) return { blockedUntil, holds };
+
+  // aparte: si devolver falla, el rechazo se mantiene
+  try {
+    for (const hold of holds) await releaseAttempt(hold.key, hold.resetAt);
+  } catch (error) {
+    logger.error("[rateLimit] no se pudo devolver el intento", error);
+  }
+  return { blockedUntil, holds: [] };
 }
 
 /**
  * Tras un ingreso correcto: borra los fallos de esa cuenta y devuelve el intento
  * al cupo de la red. No pone a cero el cupo de la red, o bastaría una cuenta
- * propia para seguir probando las ajenas.
+ * propia para seguir probando las ajenas. Ambas cosas solo en la ventana en que
+ * se contó: si ya hay otra, no es de este ingreso.
  */
-export async function loginSucceeded(account: Counter, network: Counter): Promise<void> {
+export async function loginSucceeded(network?: Hold, account?: Hold): Promise<void> {
   try {
-    await deleteCounter(counterKey(account));
-    await releaseAttempt(counterKey(network));
+    if (account) await deleteCounter(account.key, account.resetAt);
+    if (network) await releaseAttempt(network.key, network.resetAt);
   } catch (error) {
     logger.error("[rateLimit] no se pudo devolver el intento", error);
   }

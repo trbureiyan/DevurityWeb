@@ -17,7 +17,7 @@ export async function POST(req: Request) {
     }
 
     // antes de buscar el correo: el tope no puede delatar si existe
-    const blockedUntil = await consume(["recovery-email", mailbox(email)], ["recovery-ip", getClientIp(req)]);
+    const { blockedUntil } = await consume(["recovery-ip", getClientIp(req)], ["recovery-email", mailbox(email)]);
     if (blockedUntil) {
       const { message, headers } = tooManyAttempts(blockedUntil);
       return NextResponse.json({ ok: false, message }, { status: 429, headers });

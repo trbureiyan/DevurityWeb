@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     const ip = getClientIp(request);
     const account: Counter = ["login-account", `${normalizedEmail}|${ip}`];
     const network: Counter = ["login-ip", ip];
-    const blockedUntil = await consume(account, network);
+    const { blockedUntil, holds } = await consume(network, account);
     if (blockedUntil) {
       const { message, headers } = tooManyAttempts(blockedUntil);
       return new Response(JSON.stringify({ error: message }), { status: 429, headers });
@@ -76,7 +76,7 @@ export async function POST(request: Request) {
       );
     }
 
-    await loginSucceeded(account, network);
+    await loginSucceeded(...holds);
 
     // Después de la contraseña: el estado de la cuenta solo se revela a quien la conoce
     if (!user.is_active) {

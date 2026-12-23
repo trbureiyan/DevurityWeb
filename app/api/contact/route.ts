@@ -118,7 +118,7 @@ export async function POST(request: NextRequest) {
     }
 
     // el cupo se gasta solo cuando el mensaje va a salir de verdad
-    const blockedUntil = await consume(["contact-ip", getClientIp(request)]);
+    const { blockedUntil } = await consume(["contact-ip", getClientIp(request)]);
     if (blockedUntil) {
       const { message, headers } = tooManyAttempts(blockedUntil);
       return new Response(JSON.stringify({ message }), {

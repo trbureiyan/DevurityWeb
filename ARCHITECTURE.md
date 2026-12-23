@@ -288,7 +288,7 @@ Dependencies are pinned with exact versions (no `^` or `~`). The lockfile (`pnpm
 
 | Area | Issue | Impact | Mitigation / Status |
 |---|---|---|---|
-| Rate Limiting | Fixed-window counters in PostgreSQL (`rate_limits`) | One extra query per attempt; up to twice the limit can pass across a window boundary; fails open if the table is unreachable | Limits in `lib/rateLimit.ts`; Redis only if the extra query becomes a cost |
+| Rate Limiting | Fixed-window counters in PostgreSQL (`rate_limits`) | One query per counter, plus a refund when a second counter rejects; up to twice the limit can pass across a window boundary; fails open if the table is unreachable | Limits in `lib/rateLimit.ts`; Redis only if the extra query becomes a cost |
 | Automated Testing | Suite operational with node:test | Nine test files cover auth refresh, CSRF, JWT, profiles, projects, QR attendance, regex, updates, and URL validation; `tests/unit/` and `tests/integration/` remain empty | Extend coverage to `lib/` and `repositories/` |
 | Auth Role Propagation | Existing JWTs retain their role claim until refresh | The client refreshes during initial synchronization and window focus; other clients keep the old claim until they refresh | Add persistent session revocation/versioning if immediate invalidation across clients becomes a requirement |
 | BigInt Serialization | Manual `.toString()` requirement | Unhandled BigInts cause runtime `JSON.stringify` failure | Strict repository conversion convention |
