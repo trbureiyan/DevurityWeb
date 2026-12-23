@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { validateToken } from "@/lib/jwt";
 import { updatePasswordByEmail } from "@/repositories/users/users.repositories";
 import { bcryptAdapter } from "@/lib/bcrypt";
+import { isValidPassword } from "@/lib/regex";
 import { sendEmail } from "@/lib/email";
+
+const PASSWORD_RULE =
+  "La contraseña debe tener mínimo 8 caracteres, con mayúscula, minúscula, número y símbolo";
 
 export async function POST(req: Request) {
   try {
@@ -11,6 +15,11 @@ export async function POST(req: Request) {
 
     if (!token || !password) {
       return NextResponse.json({ ok: false, message: "Token y contraseña son requeridos" }, { status: 400 });
+    }
+
+    // Misma política que el registro; el cliente no es un límite de confianza
+    if (typeof password !== "string" || !isValidPassword(password)) {
+      return NextResponse.json({ ok: false, message: PASSWORD_RULE }, { status: 422 });
     }
 
     // Validate token

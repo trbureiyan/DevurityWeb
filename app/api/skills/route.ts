@@ -3,6 +3,7 @@ import {
   getAllSkills,
   createSkill,
 } from "@/repositories/skills/skills.repositories";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 
 export async function GET(_request: NextRequest) {
   try {
@@ -18,6 +19,9 @@ export async function GET(_request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const rejection = await rejectUnlessAdmin(request);
+  if (rejection) return rejection;
+
   try {
     const body = await request.json();
     const { name } = body;

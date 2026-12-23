@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { validateToken } from "@/lib/jwt";
+import { validateAuthToken } from "@/lib/auth/utils";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { 
   findByIdWithFullProfile, 
@@ -36,8 +36,13 @@ export async function GET(
       );
     }
 
-    // Validar token
-    const _decoded = (await validateToken(token)) as { sub: string };
+    // Solo un token de sesión (con subject) autentica; los de registro o
+    // recuperación de contraseña van firmados con el mismo secreto.
+    try {
+      await validateAuthToken(token);
+    } catch {
+      return NextResponse.json({ error: "Token inválido o expirado" }, { status: 401 });
+    }
 
     // Intentar obtener usuario (primero por ID, luego por username si falla)
     let user = null;
@@ -170,9 +175,13 @@ export async function PUT(
       );
     }
 
-    // Validar token
-    const decoded = (await validateToken(token)) as { sub: string };
-    const authenticatedUserId = decoded.sub;
+    // Validar token de sesión
+    let authenticatedUserId: string;
+    try {
+      ({ sub: authenticatedUserId } = await validateAuthToken(token));
+    } catch {
+      return NextResponse.json({ error: "Token inválido o expirado" }, { status: 401 });
+    }
 
     // Resolver el ID del perfil a actualizar (puede ser username o ID numérico)
     let targetUserId: string;

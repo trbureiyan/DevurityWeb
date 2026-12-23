@@ -5,6 +5,7 @@ import {
   deleteSkill,
   UpdateSkillData,
 } from "@/repositories/skills/skills.repositories";
+import { rejectUnlessAdmin } from "@/lib/auth/require-admin";
 
 interface RouteParams {
   params: Promise<{
@@ -44,6 +45,9 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 }
 
 export async function PUT(request: NextRequest, { params }: RouteParams) {
+  const rejection = await rejectUnlessAdmin(request);
+  if (rejection) return rejection;
+
   try {
     const { id } = await params;
     const skillId = parseInt(id);
@@ -96,6 +100,9 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 }
 
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
+  const rejection = await rejectUnlessAdmin(request);
+  if (rejection) return rejection;
+
   try {
     const { id } = await params;
     const skillId = parseInt(id);
