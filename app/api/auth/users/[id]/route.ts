@@ -224,7 +224,7 @@ export async function PUT(
     // Obtener datos del body
     const body = await request.json();
 
-    console.log("[API PUT /users/[id]] Updating profile for user:", targetUserId, "with data:", body);
+    console.log("[API PUT /users/[id]] Updating profile for user:", targetUserId, "fields:", Object.keys(body));
 
     // Actualizar perfil usando el repositorio
     try {

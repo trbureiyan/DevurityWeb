@@ -46,7 +46,8 @@ export const sendEmail = async (options: EmailOptions) => {
     });
     return true;
   } catch (error) {
-    console.log(error);
+    // Solo el código: el mensaje de nodemailer puede incluir la dirección del destinatario
+    console.error("[email] envío fallido:", (error as { code?: string }).code ?? "sin código");
     return false;
   }
 };
