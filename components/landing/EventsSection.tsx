@@ -65,8 +65,8 @@ export default async function EventsSection() {
 
           {/* Columna derecha - Tarjetas de noticias */}
           <div className="flex flex-col w-full lg:w-auto order-1 lg:order-2">
-            <div className="flex justify-end mb-8 lg:mb-10">
-              <h2 className="font-orbitron font-extrabold text-3xl md:text-[48px] text-white text-right tracking-[0.125em] leading-[56px]">
+            <div className="flex justify-center lg:justify-end mb-8 lg:mb-10">
+              <h2 className="font-orbitron font-extrabold text-3xl md:text-[48px] text-white text-center lg:text-right tracking-[0.125em] leading-[56px]">
                 ULTIMAS NOTICIAS
               </h2>
             </div>

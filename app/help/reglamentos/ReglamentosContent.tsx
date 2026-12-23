@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import { useState } from "react";
+import { createPortal } from "react-dom";
+import { useModalDialog } from "@/hooks/useModalDialog";
 
 const reglamentoCompleto = [
   {
@@ -180,16 +182,7 @@ export default function ReglamentosPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [activeArticle, setActiveArticle] = useState<{ titulo: string; numero: string; texto: string } | null>(null);
 
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (modalOpen) {
-      dialogRef.current?.focus();
-    } else {
-      triggerRef.current?.focus();
-    }
-  }, [modalOpen]);
+  const { dialogRef, triggerRef, onKeyDown } = useModalDialog(modalOpen, closeModal);
 
   function openModal(titulo: string, art: { numero: string; texto: string }, trigger: HTMLElement) {
     triggerRef.current = trigger;
@@ -200,21 +193,6 @@ export default function ReglamentosPage() {
   function closeModal() {
     setModalOpen(false);
     setActiveArticle(null);
-  }
-
-  function handleDialogKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
-    if (e.key === "Escape") { closeModal(); return; }
-    if (e.key !== "Tab" || !dialogRef.current) return;
-    const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (e.shiftKey) {
-      if (document.activeElement === first) { e.preventDefault(); last?.focus(); }
-    } else {
-      if (document.activeElement === last) { e.preventDefault(); first?.focus(); }
-    }
   }
 
   return (
@@ -269,27 +247,26 @@ export default function ReglamentosPage() {
         ))}
       </div>
 
-      {modalOpen && activeArticle && (
+      {/* en body: la animación de la sección atraparía el fixed */}
+      {modalOpen && activeArticle && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
+          {/* solo para el puntero: con teclado se cierra con Esc o "Cerrar" */}
           <div
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-            role="button"
-            tabIndex={0}
-            aria-label="Cerrar modal"
+            aria-hidden="true"
             onClick={closeModal}
-            onKeyDown={(e) => e.key === "Enter" && closeModal()}
           />
 
           <div
             ref={dialogRef}
             className="relative z-10 max-w-3xl w-full bg-[var(--variable-collection-placeholder)]/95
-                       border border-[var(--color-selected)] rounded-2xl p-6 shadow-2xl"
+                       border border-[var(--color-selected)] rounded-2xl p-6 shadow-2xl max-h-[85vh] overflow-y-auto overscroll-contain"
             role="dialog"
             aria-modal="true"
             aria-label="Detalle del artículo del reglamento"
             tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
-            onKeyDown={handleDialogKeyDown}
+            onKeyDown={onKeyDown}
           >
             <h2 className="text-xl font-orbitron">{activeArticle.numero}</h2>
             <p className="text-xs opacity-70 mb-4">{activeArticle.titulo}</p>
@@ -308,7 +285,8 @@ export default function ReglamentosPage() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </section>
   );
