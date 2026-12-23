@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="Licencia"></a>
-  <img src="https://img.shields.io/badge/status-active-brightgreen" alt="Estado">
+  <img src="https://img.shields.io/badge/status-en_desarrollo-orange" alt="Estado: en desarrollo">
   <img src="https://img.shields.io/badge/Next.js-15-black" alt="Next.js">
   <img src="https://img.shields.io/badge/TypeScript-strict-blue" alt="TypeScript">
 </p>
