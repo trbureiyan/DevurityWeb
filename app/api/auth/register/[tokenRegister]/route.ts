@@ -4,7 +4,10 @@ import { errorRequest } from "@/lib/error";
 import { logger } from "@/lib/logger";
 import { randomUUID } from "crypto";
 import { Prisma } from "@/lib/generated/prisma";
-import { JsonWebTokenError, TokenExpiredError, NotBeforeError } from "jsonwebtoken";
+import jwt from "jsonwebtoken";
+
+// Importación por defecto: el ejecutor de pruebas no ve las exportaciones con nombre de este paquete CommonJS
+const { JsonWebTokenError, TokenExpiredError, NotBeforeError } = jwt;
 import {
   createUser,
   existUserByEmail,
@@ -634,15 +637,14 @@ export async function POST(req: NextRequest, { params }: Params) {
     
     // Manejo específico de errores Prisma
     if (e instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(`[${requestId}] Prisma error creating user - code: ${e.code}, status: 409, createUserTime: ${createUserTime}ms`, e);
+      logger.error(`[${requestId}] Prisma error creating user - code: ${e.code}, createUserTime: ${createUserTime}ms`, e);
       
-      // P2002: Unique constraint violation
-      if (e.code === "P2002") {
-        const field = (e.meta?.target as string[])?.join(", ") || "campo";
+      // P2002 solo significa "correo repetido" si el choque es en el correo;
+      // sobre otro campo (p. ej. la secuencia de ids) es un fallo del servidor
+      const target = (e.meta?.target as string[] | undefined) ?? [];
+      if (e.code === "P2002" && target.includes("email")) {
         return new Response(
-          JSON.stringify(
-            errorRequest("registro", `Ya existe un usuario con este ${field}.`),
-          ),
+          JSON.stringify(errorRequest("registro", "Ya existe un usuario con este correo.")),
           { status: 409, headers: { "Content-Type": "application/json" } },
         );
       }

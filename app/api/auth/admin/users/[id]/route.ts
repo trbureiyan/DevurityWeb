@@ -5,6 +5,7 @@ import {
   findById,
 } from "@/repositories/users/users.repositories";
 import { EmailOptions, sendEmail } from "@/lib/email";
+import { appUrl } from "@/lib/utils/app-url";
 import { errorRequest } from "@/lib/error";
 import { extractTokenFromCookies } from "@/lib/auth/utils";
 import { verifyJwtPayload } from "@/lib/auth/jwt-edge";
@@ -82,7 +83,7 @@ export async function PUT(
       const emailToSent: EmailOptions = {
         to: user.email,
         subject: "Bienvenido a devurity",
-        htmlBody: emailTemplate,
+        htmlBody: emailTemplate(appUrl(request)),
       };
       const isSent = await sendEmail(emailToSent);
 
@@ -226,7 +227,7 @@ export async function GET(
   }
 }
 
-const emailTemplate = `
+const emailTemplate = (baseUrl: string) => `
   <!DOCTYPE html>
   <html lang="es">
   <head>
@@ -332,7 +333,7 @@ const emailTemplate = `
       <p><span class="success-icon">✓</span> Tu cuenta ha sido activada exitosamente</p>
 
       <p style="text-align: center;">
-        <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://devurity.com'}/auth/login" class="cta-button">Iniciar Sesión</a>
+        <a href="${baseUrl}/auth/login" class="cta-button">Iniciar Sesión</a>
       </p>
 
 

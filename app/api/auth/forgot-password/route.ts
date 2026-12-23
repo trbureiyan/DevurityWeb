@@ -3,6 +3,7 @@ import { getPasswordHashByEmail } from "@/repositories/users/users.repositories"
 import { generateToken } from "@/lib/jwt";
 import { sendEmail } from "@/lib/email";
 import { passwordFingerprint } from "@/lib/auth/recovery";
+import { appUrl } from "@/lib/utils/app-url";
 
 export async function POST(req: Request) {
   try {
@@ -27,7 +28,7 @@ export async function POST(req: Request) {
     );
 
     // Build recovery link using env or request url
-    const origin = process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
+    const origin = appUrl(req);
     const recoveryLink = `${origin}/recovery-password/${encodeURIComponent(token)}`;
 
     const html = `

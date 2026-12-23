@@ -2,6 +2,7 @@ import { errorRequest } from "@/lib/error";
 import { EmailOptions, sendEmail } from "@/lib/email";
 import { generateToken } from "@/lib/jwt";
 import { emailUniversity } from "@/lib/regex";
+import { appUrl } from "@/lib/utils/app-url";
 import { existUserByEmail } from "@/repositories/users/users.repositories";
 
 export async function POST(request: Request) {
@@ -62,7 +63,17 @@ export async function POST(request: Request) {
     );
   }
 
-  if (await existUserByEmail(normalizedEmail)) {
+  let alreadyRegistered: boolean;
+  try {
+    alreadyRegistered = await existUserByEmail(normalizedEmail);
+  } catch (error) {
+    console.error("[register] base no disponible:", error instanceof Error ? error.name : "Unknown");
+    return new Response(
+      JSON.stringify({ message: "El servidor no está disponible. Intenta de nuevo en un momento." }),
+      { status: 503, headers: { "Content-Type": "application/json" } },
+    );
+  }
+  if (alreadyRegistered) {
     return new Response(
       JSON.stringify(
         errorRequest("registro", "Ya existe un usuario con este correo."),
@@ -77,7 +88,7 @@ export async function POST(request: Request) {
     lastname: normalizedLastname,
   });
   // SEGURIDAD: Token removido de logs - nunca loguear tokens
-  const htmlBody: string = registerEmailTemplate(String(token));
+  const htmlBody: string = registerEmailTemplate(String(token), appUrl(request));
   const emailToSent: EmailOptions = {
     to: normalizedEmail,
     subject: "Continua tu registro en Devurity",
@@ -106,7 +117,7 @@ export async function POST(request: Request) {
   );
 }
 
-const registerEmailTemplate = (RegisterLink: string) => {
+const registerEmailTemplate = (RegisterLink: string, baseUrl: string) => {
   return `
   <!DOCTYPE html>
   <html lang="es">
@@ -188,7 +199,7 @@ const registerEmailTemplate = (RegisterLink: string) => {
       <p>Gracias por presentar interes en <span class="highlight">DEVURITY</span>, el <strong>Semillero de Innovación Tecnológica</strong>.</p>
       <p>Para completar tu registro, por favor confirma tu correo haciendo clic en el botón de abajo para continuar con tu registro:</p>
       <p style="text-align: center;">
-        <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://devurity.com'}/auth/register/${encodeURIComponent(RegisterLink)}" class="cta-button">Confirmar Correo</a>
+        <a href="${baseUrl}/auth/register/${encodeURIComponent(RegisterLink)}" class="cta-button">Confirmar Correo</a>
       </p>
       <p>Este enlace expirará en 24 horas. Si no lo usas, deberás solicitar un nuevo enlace.</p>
       <p>Si no solicitaste este registro, puedes ignorar este mensaje.</p>
