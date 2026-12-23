@@ -21,6 +21,7 @@ const hash = bcrypt.hash(PASSWORD, 4);
 const rows = new Map<string, { count: number; reset_at: Date }>();
 let limiterDown = false;
 let releaseDown = false;
+let deleteDown = false;
 // corre una vez mientras el ingreso está autenticando, entre el conteo y la devolución
 let whileAuthenticating: (() => Promise<void>) | null = null;
 const down = () => {
@@ -49,6 +50,7 @@ const countOf = (bucket: string) => [...rows].find(([key]) => key.startsWith(`${
     },
     deleteMany: async ({ where }: { where: { key?: string; reset_at?: Date | { lte: Date } } }) => {
       down();
+      if (deleteDown && where.key) throw new Error("no se pudo borrar");
       if (where.key) {
         const row = rows.get(where.key);
         if (row && sameWindow(row, where.reset_at as Date | undefined)) rows.delete(where.key);
@@ -79,6 +81,7 @@ beforeEach(() => {
   mails.length = 0;
   limiterDown = false;
   releaseDown = false;
+  deleteDown = false;
   whileAuthenticating = null;
 });
 
@@ -168,15 +171,15 @@ test("a broken limiter does not stop people from signing in", async () => {
   strictEqual(await login(OWN, PASSWORD, "10.0.0.8"), 200);
 });
 
-test("recovery sends three mails per address an hour, aliases included", async () => {
+test("recovery sends three mails per address an hour, however it is capitalized", async () => {
   await recover(VICTIM, "10.0.1.1");
   await recover(VICTIM.toUpperCase(), "10.0.1.2");
-  await recover("victima+otro@usco.edu.co", "10.0.1.3");
+  await recover(" Victima@usco.edu.co ", "10.0.1.3");
   const fourth = await recover(VICTIM, "10.0.1.4");
   strictEqual(fourth.status, 429);
   ok((await fourth.json()).message.startsWith("Demasiados intentos"));
   ok(Number(fourth.headers.get("retry-after")) > 0);
-  ok(mails.length <= 3, String(mails.length));
+  deepStrictEqual(mails, [VICTIM, VICTIM, VICTIM]);
 });
 
 test("recovery answers the same for an address that does not exist", async () => {
@@ -301,4 +304,17 @@ test("simultaneous right and wrong passwords only charge the network for the wro
   );
   strictEqual(statuses.join(), "401,401,200,401");
   strictEqual(countOf("login-ip"), 3);
+});
+
+test("an alias of someone's address does not use up their recovery", async () => {
+  // el alias no es ninguna cuenta: no envía nada, así que tampoco puede dejar sin enlace al titular
+  await times(4, () => recover("victima+otro@usco.edu.co", "10.3.0.1"));
+  strictEqual((await recover(VICTIM, "10.3.0.2")).status, 200);
+  deepStrictEqual(mails, [VICTIM]);
+});
+
+test("a failure clearing the account still refunds the network", async () => {
+  deleteDown = true;
+  strictEqual(await login(VICTIM, PASSWORD, "10.3.1.1"), 200);
+  strictEqual(countOf("login-ip"), 0);
 });

@@ -115,11 +115,13 @@ export async function consume(...counters: Counter[]): Promise<Admission> {
  * se contó: si ya hay otra, no es de este ingreso.
  */
 export async function loginSucceeded(network?: Hold, account?: Hold): Promise<void> {
-  try {
-    if (account) await deleteCounter(account.key, account.resetAt);
-    if (network) await releaseAttempt(network.key, network.resetAt);
-  } catch (error) {
-    logger.error("[rateLimit] no se pudo devolver el intento", error);
+  // por separado: que falle una no puede dejar la otra sin hacer
+  const results = await Promise.allSettled([
+    account && deleteCounter(account.key, account.resetAt),
+    network && releaseAttempt(network.key, network.resetAt),
+  ]);
+  for (const result of results) {
+    if (result.status === "rejected") logger.error("[rateLimit] no se pudo devolver el intento", result.reason);
   }
 }
 

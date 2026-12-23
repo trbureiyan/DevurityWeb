@@ -5,7 +5,7 @@ import { sendEmail } from "@/lib/email";
 import { passwordFingerprint } from "@/lib/auth/recovery";
 import { appUrl } from "@/lib/utils/app-url";
 import { logger } from "@/lib/logger";
-import { consume, getClientIp, mailbox, tooManyAttempts } from "@/lib/rateLimit";
+import { consume, getClientIp, tooManyAttempts } from "@/lib/rateLimit";
 
 export async function POST(req: Request) {
   try {
@@ -16,14 +16,18 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, message: "Email es requerido" }, { status: 400 });
     }
 
-    // antes de buscar el correo: el tope no puede delatar si existe
-    const { blockedUntil } = await consume(["recovery-ip", getClientIp(req)], ["recovery-email", mailbox(email)]);
+    // las cuentas se guardan en minúsculas
+    const address = email.trim().toLowerCase();
+
+    // antes de buscar el correo: el tope no puede delatar si existe. Se cuenta la dirección
+    // exacta: un alias no encuentra la cuenta, y no debe dejar sin enlace a su titular
+    const { blockedUntil } = await consume(["recovery-ip", getClientIp(req)], ["recovery-email", address]);
     if (blockedUntil) {
       const { message, headers } = tooManyAttempts(blockedUntil);
       return NextResponse.json({ ok: false, message }, { status: 429, headers });
     }
 
-    const passwordHash = await getPasswordHashByEmail(email);
+    const passwordHash = await getPasswordHashByEmail(address);
 
     // For security don't reveal whether an email exists. But still send success so UX smooth.
     if (!passwordHash) {
@@ -32,7 +36,7 @@ export async function POST(req: Request) {
 
     // Generar token con expiración corta (1 hora)
     const token = await generateToken(
-      { email, type: "recovery", pf: passwordFingerprint(passwordHash) },
+      { email: address, type: "recovery", pf: passwordFingerprint(passwordHash) },
       60 * 60,
     );
 
@@ -52,7 +56,7 @@ export async function POST(req: Request) {
       </div>
     `;
 
-    const sent = await sendEmail({ to: email, subject: "Recupera tu contraseña - Devurity", htmlBody: html });
+    const sent = await sendEmail({ to: address, subject: "Recupera tu contraseña - Devurity", htmlBody: html });
 
     if (!sent) {
       return NextResponse.json({ ok: false, message: "No se pudo enviar el correo, intenta más tarde." }, { status: 500 });
