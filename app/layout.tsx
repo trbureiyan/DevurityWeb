@@ -4,6 +4,7 @@ import "./globals.css";
 import { AuthProvider } from "@/contexts/AuthContext";
 import NavbarConditional from "@/components/layouts/NavbarConditional";
 import Footer from "@/components/layouts/Footer";
+import MaintenanceBanner from "@/components/layouts/MaintenanceBanner";
 import { siteIcons, siteOpenGraph, siteTwitter, SITE_URL } from "@/lib/constants/metadata";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -103,6 +104,7 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
         />
+        <MaintenanceBanner />
         <AuthProvider>
           <NavbarConditional />
           <main className="flex-1">{children}</main>
