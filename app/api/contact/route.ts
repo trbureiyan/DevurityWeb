@@ -3,7 +3,7 @@ import { errorRequest } from "@/lib/error";
 import { EmailOptions, sendEmail } from "@/lib/email";
 import { verifyAltchaPayload } from "@/lib/altcha";
 import { csrfAdapter } from "@/lib/csrf";
-import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { consume, getClientIp, tooManyAttempts } from "@/lib/rateLimit";
 import { logger } from "@/lib/logger";
 
 /**
@@ -22,24 +22,6 @@ import { logger } from "@/lib/logger";
  */
 export async function POST(request: NextRequest) {
   try {
-    // Rate limiting por IP
-    const ip = getClientIp(request);
-    const rateCheck = checkRateLimit(ip);
-    if (rateCheck.isLimited) {
-      return new Response(
-        JSON.stringify(
-          errorRequest(
-            "rate_limit",
-            "Demasiadas solicitudes. Intenta de nuevo más tarde."
-          )
-        ),
-        {
-          status: 429,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
-    }
-
     // Validación CSRF en servidor (defensa en profundidad — middleware también la aplica)
     const csrfTokenFromHeader = csrfAdapter.extractTokenFromHeaders(request);
     const csrfTokenFromCookie = request.cookies.get("csrf_token")?.value;
@@ -133,6 +115,16 @@ export async function POST(request: NextRequest) {
           headers: { "Content-Type": "application/json" },
         }
       );
+    }
+
+    // el cupo se gasta solo cuando el mensaje va a salir de verdad
+    const { blockedUntil } = await consume(["contact-ip", getClientIp(request)]);
+    if (blockedUntil) {
+      const { message, headers } = tooManyAttempts(blockedUntil);
+      return new Response(JSON.stringify({ message }), {
+        status: 429,
+        headers,
+      });
     }
 
     // Preparar el email para el equipo de Devurity

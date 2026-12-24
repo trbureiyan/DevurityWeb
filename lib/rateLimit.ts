@@ -1,101 +1,136 @@
 /**
- * Rate Limiter para prevenir abuso del sistema
- * Limita las solicitudes por IP en una ventana de tiempo específica
+ * Límite de intentos con contadores en la base: en Vercel cada instancia tiene
+ * su propia memoria, así que un Map no frena nada.
  */
 
-interface RateLimitEntry {
-  count: number;
-  resetTime: number;
+import { createHmac } from "node:crypto";
+import { logger } from "@/lib/logger";
+import {
+  countAttempt,
+  deleteCounter,
+  deleteExpiredCounters,
+  releaseAttempt,
+} from "@/repositories/rateLimits/rateLimits.repositories";
+
+const MINUTE = 60_000;
+
+// los topes por IP son amplios porque toda la universidad sale por las mismas
+export const LIMITS = {
+  "login-account": { max: 5, windowMs: 15 * MINUTE },
+  "login-ip": { max: 50, windowMs: 15 * MINUTE },
+  "register-email": { max: 3, windowMs: 60 * MINUTE },
+  "register-ip": { max: 30, windowMs: 60 * MINUTE },
+  "recovery-email": { max: 3, windowMs: 60 * MINUTE },
+  "recovery-ip": { max: 30, windowMs: 60 * MINUTE },
+  "contact-ip": { max: 10, windowMs: 24 * 60 * MINUTE },
+} as const;
+
+export type Bucket = keyof typeof LIMITS;
+export type Counter = [bucket: Bucket, id: string];
+
+// uno de cada tantos intentos barre lo caducado; no hace falta un cron
+const PURGE_CHANCE = 0.02;
+
+function counterKey([bucket, id]: Counter): string {
+  const digest = createHmac("sha256", process.env.JWT_SECRET!).update(`${bucket}:${id}`).digest("hex");
+  return `${bucket}:${digest}`;
 }
 
-// Map para almacenar los intentos por IP
-const ipRequestMap = new Map<string, RateLimitEntry>();
+/**
+ * IP del cliente. Vercel sobrescribe estas cabeceras; las demás las escribe
+ * quien hace la petición y no sirven para limitarlo.
+ */
+export function getClientIp(request: Request): string {
+  const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0].trim();
+  return forwardedFor || request.headers.get("x-real-ip") || "unknown";
+}
 
-// Configuración del rate limiter
-const RATE_LIMIT_CONFIG = {
-  maxRequests: 3, // Máximo de solicitudes permitidas
-  windowMs: 30 * 24 * 60 * 60 * 1000, // Ventana de tiempo: 1 mes (30 días)
+/** `a+b@dominio` llega al mismo buzón que `a@dominio`: para contar envíos son uno. */
+export function mailbox(email: string): string {
+  const value = email.trim().toLowerCase();
+  // sin regex: llega texto sin validar y una repetición de "+" lo volvería cuadrático
+  const at = value.lastIndexOf("@");
+  const plus = value.indexOf("+");
+  return plus >= 0 && plus < at ? value.slice(0, plus) + value.slice(at) : value;
+}
+
+/** Un intento ya contado, atado a la ventana en la que se contó. */
+export type Hold = { key: string; resetAt: Date };
+
+export type Admission = {
+  /** `null` si puede seguir, o cuándo se libera el contador agotado. */
+  blockedUntil: number | null;
+  /** Lo que se contó, en el orden de los contadores; vacío donde no se pudo contar. */
+  holds: Hold[];
 };
 
 /**
- * Limpia las entradas expiradas del mapa
- * Se ejecuta cada vez que se verifica el rate limit
+ * Suma un intento a cada contador, en orden, y se detiene en el primero que ya
+ * no admite más. Una petición rechazada devuelve lo que sumó en los anteriores,
+ * así no gasta cupos ajenos. El tope de la red va primero: si la rechaza, el
+ * del correo o la cuenta ni se toca.
+ *
+ * Entre sumar y devolver, otra petición simultánea puede ver un intento de más:
+ * el margen se equivoca rechazando, nunca admitiendo de más.
+ *
+ * Si la base falla deja pasar: el límite no puede tumbar el acceso.
  */
-function cleanExpiredEntries() {
-  const now = Date.now();
-  for (const [ip, entry] of ipRequestMap.entries()) {
-    if (now > entry.resetTime) {
-      ipRequestMap.delete(ip);
+export async function consume(...counters: Counter[]): Promise<Admission> {
+  const holds: Hold[] = [];
+  let blockedUntil: number | null = null;
+
+  try {
+    const now = new Date();
+    if (Math.random() < PURGE_CHANCE) await deleteExpiredCounters(now);
+
+    for (const counter of counters) {
+      const { max, windowMs } = LIMITS[counter[0]];
+      const key = counterKey(counter);
+      const row = await countAttempt(key, new Date(now.getTime() + windowMs), now);
+      if (row.count > max) {
+        blockedUntil = row.reset_at.getTime();
+        break;
+      }
+      holds.push({ key, resetAt: row.reset_at });
     }
+  } catch (error) {
+    logger.error("[rateLimit] no se pudo contar el intento", error);
   }
+
+  if (blockedUntil === null) return { blockedUntil, holds };
+
+  // aparte: si devolver falla, el rechazo se mantiene
+  try {
+    for (const hold of holds) await releaseAttempt(hold.key, hold.resetAt);
+  } catch (error) {
+    logger.error("[rateLimit] no se pudo devolver el intento", error);
+  }
+  return { blockedUntil, holds: [] };
 }
 
 /**
- * Obtiene la IP del cliente desde los headers de la request
- * Maneja proxies y cloudflare
+ * Tras un ingreso correcto: borra los fallos de esa cuenta y devuelve el intento
+ * al cupo de la red. No pone a cero el cupo de la red, o bastaría una cuenta
+ * propia para seguir probando las ajenas. Ambas cosas solo en la ventana en que
+ * se contó: si ya hay otra, no es de este ingreso.
  */
-export function getClientIp(request: Request): string {
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  const realIp = request.headers.get("x-real-ip");
-  const cfConnectingIp = request.headers.get("cf-connecting-ip");
-
-  // Prioridad: CF-Connecting-IP > X-Real-IP > X-Forwarded-For > fallback
-  if (cfConnectingIp) return cfConnectingIp;
-  if (realIp) return realIp;
-  if (forwardedFor) {
-    // X-Forwarded-For puede contener múltiples IPs, tomamos la primera
-    return forwardedFor.split(",")[0].trim();
+export async function loginSucceeded(network?: Hold, account?: Hold): Promise<void> {
+  // por separado: que falle una no puede dejar la otra sin hacer
+  const results = await Promise.allSettled([
+    account && deleteCounter(account.key, account.resetAt),
+    network && releaseAttempt(network.key, network.resetAt),
+  ]);
+  for (const result of results) {
+    if (result.status === "rejected") logger.error("[rateLimit] no se pudo devolver el intento", result.reason);
   }
-
-  return "unknown";
 }
 
-/**
- * Verifica si una IP ha excedido el límite de solicitudes
- * @param ip - Dirección IP del cliente
- * @returns objeto con isLimited (boolean) y detalles del límite
- */
-export function checkRateLimit(ip: string): {
-  isLimited: boolean;
-  remaining: number;
-  resetTime: number;
-} {
-  // Limpiar entradas expiradas periódicamente
-  if (ipRequestMap.size > 1000) {
-    cleanExpiredEntries();
-  }
-
-  const now = Date.now();
-  const entry = ipRequestMap.get(ip);
-
-  // Si no existe entrada o ya expiró, crear una nueva
-  if (!entry || now > entry.resetTime) {
-    const resetTime = now + RATE_LIMIT_CONFIG.windowMs;
-    ipRequestMap.set(ip, { count: 1, resetTime });
-    return {
-      isLimited: false,
-      remaining: RATE_LIMIT_CONFIG.maxRequests - 1,
-      resetTime,
-    };
-  }
-
-  // Si ya alcanzó el límite
-  if (entry.count >= RATE_LIMIT_CONFIG.maxRequests) {
-    return {
-      isLimited: true,
-      remaining: 0,
-      resetTime: entry.resetTime,
-    };
-  }
-
-  // Incrementar contador
-  entry.count++;
-  ipRequestMap.set(ip, entry);
-
+/** Cabecera y texto para responder 429. */
+export function tooManyAttempts(resetTime: number) {
+  const seconds = Math.max(1, Math.ceil((resetTime - Date.now()) / 1000));
   return {
-    isLimited: false,
-    remaining: RATE_LIMIT_CONFIG.maxRequests - entry.count,
-    resetTime: entry.resetTime,
+    message: `Demasiados intentos. Intenta de nuevo en ${formatResetTime(resetTime)}.`,
+    headers: { "Content-Type": "application/json", "Retry-After": String(seconds) },
   };
 }
 
@@ -103,21 +138,15 @@ export function checkRateLimit(ip: string): {
  * Formatea el tiempo restante en un formato legible
  */
 export function formatResetTime(resetTime: number): string {
-  const now = Date.now();
-  const diff = resetTime - now;
+  const diff = resetTime - Date.now();
 
-  if (diff <= 0) return "ahora";
+  if (diff <= 0) return "un momento";
 
-  const minutes = Math.ceil(diff / (60 * 1000));
+  const minutes = Math.ceil(diff / MINUTE);
   if (minutes < 60) {
     return `${minutes} minuto${minutes !== 1 ? "s" : ""}`;
   }
 
-  const hours = Math.ceil(diff / (60 * 60 * 1000));
-  if (hours < 24) {
-    return `${hours} hora${hours !== 1 ? "s" : ""}`;
-  }
-
-  const days = Math.ceil(diff / (24 * 60 * 60 * 1000));
-  return `${days} día${days !== 1 ? "s" : ""}`;
+  const hours = Math.ceil(diff / (60 * MINUTE));
+  return `${hours} hora${hours !== 1 ? "s" : ""}`;
 }
