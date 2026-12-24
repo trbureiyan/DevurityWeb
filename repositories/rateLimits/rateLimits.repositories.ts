@@ -32,6 +32,11 @@ export async function deleteCounter(key: string, resetAt: Date) {
   await prisma.rate_limits.deleteMany({ where: { key, reset_at: resetAt } });
 }
 
+/**
+ * Borra los contadores caducados.
+ *
+ * @param now - Se borran los que vencen en este momento o antes. Los errores de la base se propagan.
+ */
 export async function deleteExpiredCounters(now: Date) {
   await prisma.rate_limits.deleteMany({ where: { reset_at: { lte: now } } });
 }
