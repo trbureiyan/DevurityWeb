@@ -24,6 +24,10 @@ let releaseDown = false;
 let deleteDown = false;
 // corre una vez mientras el ingreso está autenticando, entre el conteo y la devolución
 let whileAuthenticating: (() => Promise<void>) | null = null;
+// para fijar el orden entre peticiones simultáneas: avisos por cada cuenta de red y freno a las devoluciones
+const onNetworkCount = new Map<number, () => void>();
+let refundGate: Promise<void> | null = null;
+const networkCountReaches = (count: number) => new Promise<void>((resolve) => onNetworkCount.set(count, resolve));
 const down = () => {
   if (limiterDown) throw new Error("rate_limits no disponible");
 };
@@ -39,12 +43,14 @@ const countOf = (bucket: string) => [...rows].find(([key]) => key.startsWith(`${
     const next =
       !row || row.reset_at <= now ? { count: 1, reset_at: resetAt } : { count: row.count + 1, reset_at: row.reset_at };
     rows.set(key, next);
+    if (key.startsWith("login-ip:")) onNetworkCount.get(next.count)?.();
     return [{ ...next }];
   },
   rate_limits: {
     updateMany: async ({ where }: { where: { key: string; reset_at?: Date } }) => {
       down();
       if (releaseDown) throw new Error("no se pudo devolver");
+      await refundGate;
       const row = rows.get(where.key);
       if (row && row.count > 0 && sameWindow(row, where.reset_at)) row.count -= 1;
     },
@@ -83,6 +89,8 @@ beforeEach(() => {
   releaseDown = false;
   deleteDown = false;
   whileAuthenticating = null;
+  onNetworkCount.clear();
+  refundGate = null;
 });
 
 const post = (path: string, body: object, headers: Record<string, string> = {}) =>
@@ -270,8 +278,13 @@ test("a request rejected by the network gives its count back even while another 
   await times(5, () => login(VICTIM, WRONG, "10.1.9.1"));
   await times(44, (i) => login(`nadie${i}@usco.edu.co`, WRONG, "10.1.9.1"));
   // la primera ocupa el último cupo de la red y la rechaza su cuenta; la segunda ya no cabe en la red
-  const statuses = await Promise.all([login(VICTIM, WRONG, "10.1.9.1"), login(OWN, PASSWORD, "10.1.9.1")]);
-  strictEqual(statuses.join(), "429,429");
+  // la primera no devuelve nada hasta que la segunda haya contado; sin esto el orden depende de la máquina
+  const firstCounted = networkCountReaches(50);
+  refundGate = networkCountReaches(51);
+  const first = login(VICTIM, WRONG, "10.1.9.1");
+  await firstCounted;
+  const second = login(OWN, PASSWORD, "10.1.9.1");
+  strictEqual((await Promise.all([first, second])).join(), "429,429");
   strictEqual(countOf("login-ip"), 49);
   strictEqual(await login(OWN, PASSWORD, "10.1.9.1"), 200);
 });

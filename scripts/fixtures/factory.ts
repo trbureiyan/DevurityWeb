@@ -1,3 +1,4 @@
+import { randomInt as secureRandomInt } from "node:crypto";
 import { PrismaClient } from "../../lib/generated/prisma";
 
 // ─────────────────────────────────────────────────────────────
@@ -68,11 +69,11 @@ export function pick<T>(arr: T[]): T {
   if (arr.length === 0) {
     throw new Error("pick() called with an empty array");
   }
-  return arr[Math.floor(Math.random() * arr.length)];
+  return arr[secureRandomInt(arr.length)];
 }
 
 export function randomInt(min: number, max: number): number {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
+  return secureRandomInt(min, max + 1);
 }
 
 export function randomName(): { name: string; last_name: string } {
