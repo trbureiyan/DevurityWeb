@@ -6,9 +6,16 @@
  */
 export function withConnectTimeout(url: string | undefined): string | undefined {
   if (!url) return url;
-  const add = (to: string, param: string) => `${to}${to.includes("?") ? "&" : "?"}${param}`;
-  const withConnect = /[?&]connect_timeout=/.test(url) ? url : add(url, "connect_timeout=15");
-  if (/[?&]pool_timeout=/.test(withConnect)) return withConnect;
-  const connect = Number(withConnect.match(/[?&]connect_timeout=(\d+)/)?.[1]) || 15;
-  return add(withConnect, `pool_timeout=${connect + 5}`);
+  // Prisma lee los nombres ya decodificados (pool%5Ftimeout cuenta). La dirección
+  // no se reescribe: lo que falte se añade al final.
+  const start = url.indexOf("?");
+  const params = new URLSearchParams(start < 0 ? "" : url.slice(start + 1));
+  const missing: string[] = [];
+  if (!params.has("connect_timeout")) missing.push("connect_timeout=15");
+  if (!params.has("pool_timeout")) {
+    const connect = Number(params.get("connect_timeout")) || 15;
+    missing.push(`pool_timeout=${connect + 5}`);
+  }
+  if (missing.length === 0) return url;
+  return `${url}${start < 0 ? "?" : "&"}${missing.join("&")}`;
 }

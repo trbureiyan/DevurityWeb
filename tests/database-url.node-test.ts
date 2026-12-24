@@ -32,3 +32,8 @@ test("the parameter name is what counts, not the text", () => {
     "postgresql://u:p@h/db?application_name=connect_timeout=30&connect_timeout=15&pool_timeout=20",
   );
 });
+
+test("an encoded parameter name counts as explicit, as Prisma reads it", () => {
+  const explicit = "postgresql://u:p@h/db?connect_timeout=30&pool%5Ftimeout=0";
+  strictEqual(withConnectTimeout(explicit), explicit);
+});
